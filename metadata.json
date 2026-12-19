@@ -1,0 +1,6 @@
+{
+  "name": "Hex - Juego de Estrategia",
+  "description": "Juego de mesa Hex con grid hexagonal interactivo, modos 1v1 local y vs IA, regla de cambio (Pie rule), guardado de partidas y estadísticas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

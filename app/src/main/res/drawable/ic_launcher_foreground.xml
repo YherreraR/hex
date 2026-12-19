@@ -1,0 +1,35 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Hex Grid Graphic -->
+    <path
+        android:fillColor="#2D2942"
+        android:strokeColor="#6C63FF"
+        android:strokeWidth="1.5"
+        android:pathData="M54,20 L74,31.5 L74,54.5 L54,66 L34,54.5 L34,31.5 Z" />
+    <path
+        android:fillColor="#FF4B4B"
+        android:strokeColor="#FF8585"
+        android:strokeWidth="1.5"
+        android:pathData="M54,25 L70,34 L70,52 L54,61 L38,52 L38,34 Z" />
+    <path
+        android:fillColor="#00E5FF"
+        android:strokeColor="#80F4FF"
+        android:strokeWidth="1.5"
+        android:pathData="M34,54.5 L54,66 L54,89 L34,77.5 L14,77.5 L14,54.5 Z" />
+    <path
+        android:fillColor="#6C63FF"
+        android:strokeColor="#9B94FF"
+        android:strokeWidth="1.5"
+        android:pathData="M74,54.5 L94,54.5 L94,77.5 L74,89 L54,66 L74,54.5 Z" />
+    <!-- Red Stone -->
+    <path
+        android:fillColor="#FF2E93"
+        android:pathData="M54,35 A8,8 0 1,0 54,51 A8,8 0 1,0 54,35" />
+    <!-- Blue Stone -->
+    <path
+        android:fillColor="#00D2FF"
+        android:pathData="M34,62 A8,8 0 1,0 34,78 A8,8 0 1,0 34,62" />
+</vector>
