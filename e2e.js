@@ -94,13 +94,18 @@ function ok(name, cond, detail) {
 }
 
 async function newPage(url) {
-  const res = await fetch('http://127.0.0.1:' + CDP_PORT + '/json/new?' + encodeURIComponent(url), { method: 'PUT' });
+  const res = await fetch('http://127.0.0.1:' + CDP_PORT + '/json/new?about:blank', { method: 'PUT' });
   const info = await res.json();
   const ws = new WebSocket(info.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
   const page = new Page(ws);
   await page.send('Runtime.enable');
   await page.send('Page.enable');
+  // Las pruebas usan el servidor local (no el de config.js, que apunta al servidor publicado).
+  await page.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: 'try{if(location.hostname==="127.0.0.1")localStorage.setItem("hex.apiBase",location.origin);}catch(e){}'
+  });
+  await page.send('Page.navigate', { url });
   await page.waitFor('document.readyState === "complete" && !!window.HexApp && !!window.HexOnline', 10000, 'carga inicial');
   await sleep(200);
   await page.eval('window.confirm = function(){ return true; }; window.__toasts = []; true');

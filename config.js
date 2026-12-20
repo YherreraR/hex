@@ -9,5 +9,5 @@
  *     También puedes configurarla desde Ajustes → Servidor online.
  */
 window.HEX_CONFIG = {
-  apiBase: ''
+  apiBase: 'https://hex-online.onrender.com'
 };
