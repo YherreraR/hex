@@ -92,6 +92,30 @@ ok('shortestPathDistance elige la mejor de las dos direcciones', () => {
   assert.strictEqual(E.shortestPathDistance(b, size, 2), 0); // P2 ya conectó izquierda↔derecha
 });
 
+ok('Los vecinos coinciden con la geometría dibujada (filas desplazadas a la derecha)', () => {
+  const size = 7;
+  const at = (r, c) => r * size + c;
+  const nbrs = E.neighborIndices(size).map((list) => list.slice().sort((a, b) => a - b));
+  // (3,3): arriba-izq (2,3), arriba-der (2,4), izq (3,2), der (3,4), abajo-izq (4,2), abajo-der (4,3)
+  const expected = [at(2, 3), at(2, 4), at(3, 2), at(3, 4), at(4, 2), at(4, 3)].sort((a, b) => a - b);
+  assert.deepStrictEqual(nbrs[at(3, 3)], expected);
+});
+
+ok('Captura real: la cadena roja A5–B5–C4–D4–E3–F3–G2 gana de izquierda a derecha', () => {
+  const size = 7;
+  const b = new Array(size * size).fill(0);
+  // Rojas (P1): A5, B5, C4, D4, E3, F3, G2
+  [[4, 0], [4, 1], [3, 2], [3, 3], [2, 4], [2, 5], [1, 6]].forEach(([r, c]) => { b[r * size + c] = 1; });
+  // Azules (P2): D2, D3, E4, F4, D5, E5, D6, A7
+  [[1, 3], [2, 3], [3, 4], [3, 5], [4, 3], [4, 4], [5, 3], [6, 0]].forEach(([r, c]) => { b[r * size + c] = 2; });
+  const win = E.checkWin(b, size, 1);
+  assert.ok(win, 'Rojo debe ganar: une el lado izquierdo (A5) con el derecho (G2)');
+  assert.strictEqual(E.winDirection(size, win), 'LR');
+  assert.strictEqual(win[0].c, 0, 'empieza en la columna izquierda');
+  assert.strictEqual(win[win.length - 1].c, size - 1, 'termina en la columna derecha');
+  assert.strictEqual(E.checkWin(b, size, 2), null, 'Azul no tiene conexión');
+});
+
 ok('Cadena rota no gana', () => {
   const size = 7;
   const b = new Array(size * size).fill(0);
@@ -139,11 +163,26 @@ ok('IA gana en una si puede', () => {
 ok('IA bloquea la victoria inmediata del rival', () => {
   const size = 7;
   const b = new Array(size * size).fill(0);
+  // P2 (fila 4, columnas 0..5) está a una jugada de conectar izquierda↔derecha.
+  // Su cadena puede cerrar por (4,6) o por (3,6); P1 ya ocupa (3,6), así que la
+  // única jugada que evita la victoria inmediata es (4,6).
   for (let c = 0; c < size - 1; c++) b[4 * size + c] = 2;
+  b[3 * size + 6] = 1;
   b[1 * size + 1] = 1;
   b[5 * size + 5] = 1;
   const mv = E.findBestMove(b, size, 1, 'EASY', 14);
   assert.deepStrictEqual(mv, { r: 4, c: size - 1 });
+  const i = mv.r * size + mv.c;
+  assert.strictEqual(b[i], 0, 'casilla vacía');
+  b[i] = 1; // la IA (P1) bloquea
+  let oppCanWin = false;
+  for (let e = 0; e < b.length; e++) {
+    if (b[e] !== 0) continue;
+    b[e] = 2;
+    if (E.checkWin(b, size, 2)) oppCanWin = true;
+    b[e] = 0;
+  }
+  assert.strictEqual(oppCanWin, false, 'tras la jugada, P2 ya no gana en una');
 });
 
 ok('IA devuelve null con tablero lleno', () => {

@@ -15,9 +15,14 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  // (r-1,c) (r-1,c+1) (r,c-1) (r,c+1) (r+1,c-1) (r+1,c)
+  // Geometría del tablero dibujado en ui.js: cx = c*W + r*W/2, cy = r*1.5*R.
+  // Las filas se desplazan a la derecha según baja r, por lo que los vecinos de
+  // (r,c) son:
+  //   arriba-izquierda (r-1,c)   arriba-derecha (r-1,c+1)
+  //   izquierda        (r,c-1)   derecha        (r,c+1)
+  //   abajo-izquierda  (r+1,c-1) abajo-derecha  (r+1,c)
   const NEIGHBOR_OFFSETS = [
-    [-1, -1], [-1, 0],
+    [-1, 0], [-1, 1],
     [0, -1], [0, 1],
     [1, -1], [1, 0]
   ];

@@ -104,7 +104,7 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`, que pu
 
 ### Representación del tablero
 
-`board` es un array plano de `size * size`: `0` vacío, `1` Rojo, `2` Azul. Índice `r * size + c`. Vecinos: `(-1,-1), (-1,0), (0,-1), (0,1), (1,-1), (1,0)`.
+`board` es un array plano de `size * size`: `0` vacío, `1` Rojo, `2` Azul. Índice `r * size + c`. Las filas se desplazan a la derecha al bajar (geometría del tablero dibujado), por lo que los vecinos de `(r,c)` son `(-1,0), (-1,1), (0,-1), (0,1), (1,-1), (1,0)`.
 
 **Regla de victoria:** ambos jugadores ganan conectando **cualquiera de los dos pares de lados opuestos**: arriba↔abajo (fila 0 ↔ fila `size-1`) o izquierda↔derecha (columna 0 ↔ columna `size-1`). Da igual el color y la dirección. Las casillas de las esquinas (vértices) pertenecen a ambos lados a la vez: `(0,0)` toca arriba e izquierda; `(0,size-1)` toca arriba y derecha; `(size-1,0)` toca abajo e izquierda; `(size-1,size-1)` toca abajo y derecha. Tocar dos lados contiguos (p. ej. arriba e izquierda) no basta. `HexEngine.checkWin` devuelve la ruta y `HexEngine.winDirection` indica `'TB'` o `'LR'`; `shortestPathDistance` usa la mejor de las dos direcciones.
 
