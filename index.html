@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Hex — Conecta tus bordes</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand" id="brandBtn" title="Ir al inicio">
+      <span class="brand-hex"></span><span>HEX</span>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="nav-btn active" data-screen="home">Inicio</button>
+      <button class="nav-btn" data-screen="tutorial">Tutorial</button>
+      <button class="nav-btn" data-screen="stats">Estadísticas</button>
+      <button class="nav-btn" data-screen="settings">Ajustes</button>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- ================= INICIO ================= -->
+    <section class="screen active" id="screen-home">
+      <div class="home-wrap">
+        <div class="hero">
+          <h1>HEX</h1>
+          <p>Conecta tus bordes · Sin empates posibles</p>
+        </div>
+
+        <div class="card">
+          <h2>Modo de juego</h2>
+          <div class="mode-grid" id="modeGrid">
+            <button class="mode-card" data-mode="LOCAL">
+              <span class="mode-ico">👥</span>
+              <strong>2 jugadores</strong>
+              <small>Mismo dispositivo</small>
+            </button>
+            <button class="mode-card" data-mode="AI">
+              <span class="mode-ico">🤖</span>
+              <strong>Contra la IA</strong>
+              <small>3 dificultades</small>
+            </button>
+            <button class="mode-card" data-mode="ONLINE">
+              <span class="mode-ico">🌐</span>
+              <strong>Online</strong>
+              <small>Dos personas en red</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Tamaño del tablero</h2>
+          <div class="seg" id="sizeSeg">
+            <button data-size="7">7×7</button>
+            <button data-size="9">9×9</button>
+            <button data-size="11" class="active">11×11</button>
+            <button data-size="13">13×13</button>
+          </div>
+          <div class="row toggle-row">
+            <label for="pieToggle">Regla del pastel (pie rule)</label>
+            <label class="switch"><input type="checkbox" id="pieToggle" checked><span></span></label>
+          </div>
+        </div>
+
+        <div class="card" id="aiCard">
+          <h2>Dificultad de la IA</h2>
+          <div class="seg" id="diffSeg">
+            <button data-diff="EASY">Fácil</button>
+            <button data-diff="MEDIUM" class="active">Medio</button>
+            <button data-diff="HARD">Avanzado</button>
+          </div>
+          <div class="row toggle-row">
+            <label for="aiFirstToggle">La IA empieza (juegas con Azul)</label>
+            <label class="switch"><input type="checkbox" id="aiFirstToggle"><span></span></label>
+          </div>
+        </div>
+
+        <div class="card" id="onlineCard">
+          <h2>Jugar online con otra persona</h2>
+          <p class="hint" id="onlineHint">Crea una sala y comparte el enlace o el código con tu rival. El servidor sincroniza la partida en tiempo real.</p>
+          <label class="field">
+            <span>Tu nombre</span>
+            <input type="text" id="onlineName" maxlength="20" placeholder="Jugador" autocomplete="nickname">
+          </label>
+          <div class="online-actions">
+            <button class="btn primary big" id="btnCreateRoom">Crear sala</button>
+            <div class="join-row">
+              <input type="text" id="joinCode" maxlength="6" placeholder="CÓDIGO" autocapitalize="characters" spellcheck="false">
+              <button class="btn big" id="btnJoinRoom">Unirse</button>
+            </div>
+          </div>
+          <div class="resume-box hidden" id="resumeBox">
+            <span id="resumeText"></span>
+            <div>
+              <button class="btn small primary" id="btnResume">Retomar</button>
+              <button class="btn small ghost" id="btnForget">Olvidar</button>
+            </div>
+          </div>
+          <p class="error-text hidden" id="onlineError"></p>
+        </div>
+
+        <div class="card compact">
+          <div class="row" style="justify-content:space-between">
+            <h2 style="margin:0">Inicio rápido</h2>
+            <button class="btn primary big" id="btnStart">Empezar partida ▶</button>
+          </div>
+          <p class="hint" id="startSummary"></p>
+        </div>
+      </div>
+      <footer class="foot">Hecho como versión web jugable del proyecto Hex · <span id="serverStatus"></span></footer>
+    </section>
+
+    <!-- ================= JUEGO ================= -->
+    <section class="screen" id="screen-game">
+      <div class="game-layout">
+        <div class="board-area">
+          <div class="online-bar hidden" id="onlineBar">
+            <div class="room-chip" title="Código de sala"><span>Sala</span><strong id="roomCode">------</strong></div>
+            <span class="conn" id="connState">Conectando…</span>
+            <button class="btn small ghost" id="btnCopyLink">Copiar enlace</button>
+            <button class="btn small ghost hidden" id="btnCopyCode">Copiar código</button>
+          </div>
+
+          <div class="board-shell" id="boardShell">
+            <svg id="boardSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tablero de Hex"></svg>
+            <div class="zoom-controls">
+              <button id="zoomIn" title="Acercar">＋</button>
+              <button id="zoomOut" title="Alejar">－</button>
+              <button id="zoomReset" title="Restablecer vista">⟲</button>
+            </div>
+            <div class="wait-overlay hidden" id="waitOverlay">
+              <div class="wait-card">
+                <div class="spinner"></div>
+                <h3 id="waitTitle">Esperando rival…</h3>
+                <p id="waitText">Comparte el código o el enlace de la sala.</p>
+                <div class="wait-code" id="waitCode">------</div>
+                <button class="btn primary" id="btnCopyLink2">Copiar enlace de invitación</button>
+              </div>
+            </div>
+            <div class="banner hidden" id="gameBanner"></div>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <div class="turn-card" id="turnCard">
+            <div class="turn-top">
+              <span class="stone-dot" id="turnDot"></span>
+              <div>
+                <div class="turn-label" id="turnLabel">Turno</div>
+                <div class="turn-sub" id="turnSub">Jugador 1 · Rojo</div>
+              </div>
+            </div>
+            <div class="players-list">
+              <div class="player-row" id="p1Row"><span class="stone-dot p1"></span><span class="pname" id="p1Name">Rojo</span><span class="goal">↕ Arriba–Abajo</span><span class="offline-flag hidden" id="p1Offline">sin conexión</span></div>
+              <div class="player-row" id="p2Row"><span class="stone-dot p2"></span><span class="pname" id="p2Name">Azul</span><span class="goal">↔ Izq.–Der.</span><span class="offline-flag hidden" id="p2Offline">sin conexión</span></div>
+            </div>
+          </div>
+
+          <div class="pie-box hidden" id="pieBox">
+            <p id="pieText">Tu rival abrió la partida. ¿Quieres cambiar de color?</p>
+            <div class="pie-actions">
+              <button class="btn primary" id="btnSwap">Intercambiar (pastel)</button>
+              <button class="btn ghost" id="btnNoSwap">Mantener color</button>
+            </div>
+          </div>
+
+          <div class="meta-row">
+            <div><span class="meta-k">Jugadas</span><strong id="moveCount">0</strong></div>
+            <div><span class="meta-k">Tiempo</span><strong id="timer">00:00</strong></div>
+            <div><span class="meta-k">Tablero</span><strong id="boardSizeLabel">11×11</strong></div>
+          </div>
+
+          <div class="controls" id="gameControls">
+            <button class="btn ghost" id="btnUndo" title="Deshacer (Z)">↶ Deshacer</button>
+            <button class="btn ghost" id="btnRedo" title="Rehacer (Y)">↷ Rehacer</button>
+            <button class="btn ghost" id="btnHint">💡 Pista</button>
+            <button class="btn danger hidden" id="btnResign">🏳 Rendirse</button>
+            <button class="btn primary" id="btnNew">Nueva partida</button>
+            <button class="btn ghost" id="btnLeave">Salir de la sala</button>
+          </div>
+          <p class="hint" id="controlHint"></p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= TUTORIAL ================= -->
+    <section class="screen" id="screen-tutorial">
+      <div class="page-wrap">
+        <h1 class="page-title">Cómo se juega a Hex</h1>
+        <div class="tut-grid">
+          <div class="card">
+            <h2>Objetivo</h2>
+            <p><strong class="c-p1">Rojo</strong> gana si conecta una cadena continua de sus piedras desde el borde <strong>superior</strong> hasta el <strong>inferior</strong>.</p>
+            <p><strong class="c-p2">Azul</strong> gana si conecta el borde <strong>izquierdo</strong> con el <strong>derecho</strong>.</p>
+            <p>Los tableros son de esquinas hexagonales: las piedras se conectan por sus 6 lados, nunca en diagonal.</p>
+          </div>
+          <div class="card">
+            <h2>Reglas</h2>
+            <ul class="rules-list">
+              <li>Rojo empieza siempre (en partidas normales).</li>
+              <li>Cada turno se coloca una piedra en una casilla vacía.</li>
+              <li>Las piedras no se mueven ni se capturan.</li>
+              <li>Es imposible empatar: si el tablero se llena, alguien ya ganó (teorema de Hex).</li>
+              <li><strong>Regla del pastel:</strong> tras la primera jugada, Azul puede cambiar de color. La piedra inicial pasa a ser suya y Rojo mueve de nuevo. Equilibra la ventaja de salir primero.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h2>Estrategia básica</h2>
+            <ul class="rules-list">
+              <li>Empieza cerca del centro: controla más caminos.</li>
+              <li>Une tus piedras con <em>puentes</em>: dos piedras separadas por dos casillas que comparten dos vecinos. Si el rival bloquea uno, conectas por el otro.</li>
+              <li>Ataca y defiende a la vez: cada piedra tuya debería servir para tu red o para cortar la del rival.</li>
+              <li>Piensa en «conexiones virtuales»: dos piedras en puente funcionan como si estuvieran unidas.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Practica en un tablero 5×5</h2>
+          <p class="hint">Modo libre: coloca piedras alternando Rojo y Azul y observa cómo se marca la ruta ganadora.</p>
+          <div class="tut-board-wrap"><svg id="tutSvg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+          <div class="row" style="justify-content:center;gap:10px">
+            <button class="btn ghost" id="tutUndo" disabled>↶ Deshacer</button>
+            <button class="btn primary" id="tutReset">Reiniciar tablero</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ESTADÍSTICAS ================= -->
+    <section class="screen" id="screen-stats">
+      <div class="page-wrap">
+        <h1 class="page-title">Estadísticas</h1>
+        <div class="stats-grid" id="statsGrid"></div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <h2 style="margin:0">Últimas partidas</h2>
+            <button class="btn small ghost" id="btnClearHistory">Borrar historial</button>
+          </div>
+          <div id="historyList" class="history-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= AJUSTES ================= -->
+    <section class="screen" id="screen-settings">
+      <div class="page-wrap">
+        <h1 class="page-title">Ajustes</h1>
+        <div class="card">
+          <h2>Tema visual</h2>
+          <div class="theme-grid" id="themeGrid">
+            <button class="theme-swatch" data-theme="CLASSIC"><span class="sw sw-classic"></span>Clásico</button>
+            <button class="theme-swatch" data-theme="NEON"><span class="sw sw-neon"></span>Neón Dark</button>
+            <button class="theme-swatch" data-theme="WOOD"><span class="sw sw-wood"></span>Madera Rústica</button>
+            <button class="theme-swatch" data-theme="FOREST"><span class="sw sw-forest"></span>Selva &amp; Coral</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Opciones</h2>
+          <div class="row toggle-row"><label for="optCoords">Mostrar coordenadas en las casillas</label><label class="switch"><input type="checkbox" id="optCoords" checked><span></span></label></div>
+          <div class="row toggle-row"><label for="optSound">Sonidos</label><label class="switch"><input type="checkbox" id="optSound" checked><span></span></label></div>
+          <div class="row toggle-row"><label for="optPie">Regla del pastel activada por defecto</label><label class="switch"><input type="checkbox" id="optPie" checked><span></span></label></div>
+          <div class="row toggle-row"><label for="optAnim">Animaciones de colocación</label><label class="switch"><input type="checkbox" id="optAnim" checked><span></span></label></div>
+        </div>
+        <div class="card">
+          <h2>Datos</h2>
+          <p class="hint">Las preferencias y estadísticas se guardan sólo en este navegador.</p>
+          <button class="btn danger" id="btnResetAll">Borrar estadísticas y preferencias</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal fin de partida -->
+  <div class="modal hidden" id="resultModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-emoji" id="resEmoji">🏆</div>
+      <h2 id="resTitle">¡Gana Rojo!</h2>
+      <p id="resSubtitle"></p>
+      <div class="res-stats" id="resStats"></div>
+      <div class="modal-actions" id="resActions">
+        <button class="btn primary big" id="btnRematch">Revancha</button>
+        <button class="btn big" id="btnModalNew">Nueva partida</button>
+        <button class="btn ghost big" id="btnModalHome">Inicio</button>
+      </div>
+      <p class="hint hidden" id="rematchWait"></p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+</div>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="app.js"></script>
+<script src="online.js"></script>
+</body>
+</html>

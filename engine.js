@@ -1,0 +1,368 @@
+/*
+ * HexEngine — motor del juego Hex (reglas + IA).
+ * Funciona en navegador (window.HexEngine) y en Node (module.exports).
+ *
+ * Tablero: Uint8Array / Array plano de size*size.
+ *   0 = vacío, 1 = Jugador 1 (Rojo, conecta arriba↔abajo), 2 = Jugador 2 (Azul, conecta izquierda↔derecha).
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.HexEngine = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  // (r-1,c) (r-1,c+1) (r,c-1) (r,c+1) (r+1,c-1) (r+1,c)
+  const NEIGHBOR_OFFSETS = [
+    [-1, -1], [-1, 0],
+    [0, -1], [0, 1],
+    [1, -1], [1, 0]
+  ];
+
+  const nbrCache = new Map();
+
+  function idx(size, r, c) { return r * size + c; }
+  function rowOf(size, i) { return (i / size) | 0; }
+  function colOf(size, i) { return i % size; }
+  function toRC(size, i) { return { r: rowOf(size, i), c: colOf(size, i) }; }
+
+  function neighborIndices(size) {
+    if (nbrCache.has(size)) return nbrCache.get(size);
+    const n = size * size;
+    const arr = new Array(n);
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const list = [];
+        for (let k = 0; k < NEIGHBOR_OFFSETS.length; k++) {
+          const nr = r + NEIGHBOR_OFFSETS[k][0];
+          const nc = c + NEIGHBOR_OFFSETS[k][1];
+          if (nr >= 0 && nr < size && nc >= 0 && nc < size) list.push(nr * size + nc);
+        }
+        arr[r * size + c] = list;
+      }
+    }
+    nbrCache.set(size, arr);
+    return arr;
+  }
+
+  function neighbors(size, r, c) {
+    const out = [];
+    for (let k = 0; k < NEIGHBOR_OFFSETS.length; k++) {
+      const nr = r + NEIGHBOR_OFFSETS[k][0];
+      const nc = c + NEIGHBOR_OFFSETS[k][1];
+      if (nr >= 0 && nr < size && nc >= 0 && nc < size) out.push({ r: nr, c: nc });
+    }
+    return out;
+  }
+
+  function emptyCells(board, size) {
+    const out = [];
+    const n = size * size;
+    for (let i = 0; i < n; i++) if (board[i] === 0) out.push(i);
+    return out;
+  }
+
+  function isFull(board, size) {
+    const n = size * size;
+    for (let i = 0; i < n; i++) if (board[i] === 0) return false;
+    return true;
+  }
+
+  /**
+   * Comprueba si `player` ha ganado y devuelve la ruta ganadora [{r,c},...] o null.
+   * P1 conecta fila 0 con fila size-1. P2 conecta columna 0 con columna size-1.
+   */
+  function checkWin(board, size, player) {
+    const n = size * size;
+    const start = [];
+    if (player === 1) {
+      for (let c = 0; c < size; c++) if (board[c] === player) start.push(c);
+    } else {
+      for (let r = 0; r < size; r++) { const i = r * size; if (board[i] === player) start.push(i); }
+    }
+    if (start.length === 0) return null;
+
+    const visited = new Uint8Array(n);
+    const parent = new Int32Array(n);
+    parent.fill(-1);
+    const queue = new Int32Array(n);
+    let head = 0, tail = 0;
+
+    for (let k = 0; k < start.length; k++) {
+      const s = start[k];
+      if (!visited[s]) { visited[s] = 1; parent[s] = -1; queue[tail++] = s; }
+    }
+
+    let end = -1;
+    const nbrs = neighborIndices(size);
+
+    while (head < tail) {
+      const cur = queue[head++];
+      const r = rowOf(size, cur);
+      const c = colOf(size, cur);
+      if (player === 1 ? r === size - 1 : c === size - 1) { end = cur; break; }
+
+      const list = nbrs[cur];
+      for (let k = 0; k < list.length; k++) {
+        const ni = list[k];
+        if (visited[ni] || board[ni] !== player) continue;
+        visited[ni] = 1;
+        parent[ni] = cur;
+        queue[tail++] = ni;
+      }
+    }
+
+    if (end === -1) return null;
+    const path = [];
+    for (let cur = end; cur !== -1; cur = parent[cur]) path.push(toRC(size, cur));
+    path.reverse();
+    return path;
+  }
+
+  /**
+   * Distancia mínima (nº de casillas vacías a rellenar) para conectar los lados
+   * del jugador. Las fichas propias cuestan 0 y las vacías 1; las del rival bloquean.
+   * 0-1 BFS con cubos (bucket queue).
+   */
+  function shortestPathDistance(board, size, player) {
+    const n = size * size;
+    const opp = 3 - player;
+    const dist = new Int16Array(n);
+    dist.fill(-1);
+    const buckets = new Array(n + 1);
+    for (let i = 0; i <= n; i++) buckets[i] = [];
+
+    if (player === 1) {
+      for (let c = 0; c < size; c++) seed(c);
+    } else {
+      for (let r = 0; r < size; r++) seed(r * size);
+    }
+
+    function seed(v) {
+      const val = board[v];
+      if (val === opp) return;
+      const w = val === player ? 0 : 1;
+      if (dist[v] === -1 || w < dist[v]) { dist[v] = w; buckets[w].push(v); }
+    }
+
+    const nbrs = neighborIndices(size);
+
+    for (let d = 0; d <= n; d++) {
+      const bucket = buckets[d];
+      for (let k = 0; k < bucket.length; k++) {
+        const cur = bucket[k];
+        if (dist[cur] !== d) continue;
+        const r = rowOf(size, cur);
+        const c = colOf(size, cur);
+        if (player === 1 ? r === size - 1 : c === size - 1) return d;
+
+        const list = nbrs[cur];
+        for (let m = 0; m < list.length; m++) {
+          const ni = list[m];
+          const val = board[ni];
+          if (val === opp) continue;
+          const nd = d + (val === player ? 0 : 1);
+          if (dist[ni] === -1 || nd < dist[ni]) { dist[ni] = nd; buckets[nd].push(ni); }
+        }
+      }
+    }
+    return 999;
+  }
+
+  function canUsePieRule(movesCount, pieRuleEnabled, pieRuleUsed) {
+    return !!pieRuleEnabled && !pieRuleUsed && movesCount === 1;
+  }
+
+  // ---------- IA ----------
+
+  function pick(arr) {
+    return arr[(Math.random() * arr.length) | 0];
+  }
+
+  function easyMove(board, size, empties, movesCount) {
+    if (movesCount <= 2) {
+      const center = Math.floor(size / 2);
+      const near = empties.filter(function (i) {
+        return Math.abs(rowOf(size, i) - center) <= 2 && Math.abs(colOf(size, i) - center) <= 2;
+      });
+      if (near.length) return pick(near);
+    }
+    let anyStone = false;
+    for (let i = 0; i < board.length; i++) if (board[i] !== 0) { anyStone = true; break; }
+    if (!anyStone || Math.random() < 0.7) return pick(empties);
+
+    const nbrs = neighborIndices(size);
+    const adj = empties.filter(function (i) {
+      const list = nbrs[i];
+      for (let k = 0; k < list.length; k++) if (board[list[k]] !== 0) return true;
+      return false;
+    });
+    return pick(adj.length ? adj : empties);
+  }
+
+  function mediumMove(board, size, aiPlayer, empties) {
+    const opp = 3 - aiPlayer;
+    const center = Math.floor(size / 2);
+    let best = empties[0];
+    let bestScore = -Infinity;
+
+    for (let e = 0; e < empties.length; e++) {
+      const cell = empties[e];
+      board[cell] = aiPlayer;
+      const aiDist = shortestPathDistance(board, size, aiPlayer);
+      const oppDist = shortestPathDistance(board, size, opp);
+      board[cell] = 0;
+
+      const r = rowOf(size, cell);
+      const c = colOf(size, cell);
+      const centerFactor = size - Math.abs(r - center) - Math.abs(c - center);
+      const score = (100 - aiDist * 10) + (oppDist * 8) + centerFactor * 2;
+      if (score > bestScore) { bestScore = score; best = cell; }
+    }
+    return best;
+  }
+
+  function hardMove(board, size, aiPlayer, empties) {
+    const opp = 3 - aiPlayer;
+    const center = Math.floor(size / 2);
+    const nbrs = neighborIndices(size);
+
+    const ranked = empties.map(function (cell) {
+      const list = nbrs[cell];
+      let aiN = 0, oppN = 0;
+      for (let k = 0; k < list.length; k++) {
+        const v = board[list[k]];
+        if (v === aiPlayer) aiN++;
+        else if (v === opp) oppN++;
+      }
+      const dist = Math.hypot(rowOf(size, cell) - center, colOf(size, cell) - center);
+      return { cell: cell, score: aiN * 15 + oppN * 12 - dist * 3 };
+    }).sort(function (a, b) { return b.score - a.score; }).slice(0, 15);
+
+    let best = -1;
+    let bestScore = -Infinity;
+
+    for (let a = 0; a < ranked.length; a++) {
+      const cell = ranked[a].cell;
+      board[cell] = aiPlayer;
+      if (checkWin(board, size, aiPlayer)) { board[cell] = 0; return cell; }
+
+      const oppRanked = empties
+        .filter(function (i) { return i !== cell; })
+        .map(function (oc) {
+          const list = nbrs[oc];
+          let oppN = 0, aiN = 0;
+          for (let k = 0; k < list.length; k++) {
+            const v = board[list[k]];
+            if (v === opp) oppN++;
+            else if (v === aiPlayer) aiN++;
+          }
+          const dist = Math.hypot(rowOf(size, oc) - center, colOf(size, oc) - center);
+          return { cell: oc, score: oppN * 14 + aiN * 12 - dist * 2 };
+        })
+        .sort(function (x, y) { return y.score - x.score; })
+        .slice(0, 10);
+
+      let minOpp = Infinity;
+      for (let b = 0; b < oppRanked.length; b++) {
+        const om = oppRanked[b].cell;
+        board[om] = opp;
+        const aiDist = shortestPathDistance(board, size, aiPlayer);
+        const oppDist = shortestPathDistance(board, size, opp);
+        board[om] = 0;
+        const value = oppDist * 12 - aiDist * 15;
+        if (value < minOpp) minOpp = value;
+      }
+
+      board[cell] = 0;
+      if (minOpp > bestScore) { bestScore = minOpp; best = cell; }
+    }
+
+    return best !== -1 ? best : mediumMove(board, size, aiPlayer, empties);
+  }
+
+  /**
+   * Defensa de puente: dos piedras propias separadas por 2 casillas comparten
+   * exactamente 2 vecinos. Si el rival ocupa uno, tomamos el otro.
+   */
+  function findBridgeDefenseMove(board, size, aiPlayer) {
+    const opp = 3 - aiPlayer;
+    const nbrs = neighborIndices(size);
+    const stones = [];
+    for (let i = 0; i < board.length; i++) if (board[i] === aiPlayer) stones.push(i);
+
+    for (let a = 0; a < stones.length; a++) {
+      for (let b = a + 1; b < stones.length; b++) {
+        const s1 = stones[a], s2 = stones[b];
+        const shared = [];
+        const n1 = nbrs[s1];
+        const n2 = nbrs[s2];
+        for (let k = 0; k < n1.length; k++) {
+          if (n2.indexOf(n1[k]) !== -1) shared.push(n1[k]);
+        }
+        if (shared.length !== 2) continue;
+        const x = shared[0], y = shared[1];
+        const bx = board[x], by = board[y];
+        const xOk = bx === 0 || bx === opp;
+        const yOk = by === 0 || by === opp;
+        if (xOk && yOk) {
+          if (bx === opp && by === 0) return y;
+          if (by === opp && bx === 0) return x;
+        }
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * Devuelve la mejor jugada {r,c} para aiPlayer, o null si no hay casillas.
+   * difficulty: 'EASY' | 'MEDIUM' | 'HARD'
+   */
+  function findBestMove(board, size, aiPlayer, difficulty, movesCount) {
+    const empties = emptyCells(board, size);
+    if (empties.length === 0) return null;
+    const opp = 3 - aiPlayer;
+
+    // 1) Ganar en una jugada
+    for (let i = 0; i < empties.length; i++) {
+      const cell = empties[i];
+      board[cell] = aiPlayer;
+      const win = checkWin(board, size, aiPlayer);
+      board[cell] = 0;
+      if (win) return toRC(size, cell);
+    }
+
+    // 2) Bloquear victoria inmediata del rival
+    for (let i = 0; i < empties.length; i++) {
+      const cell = empties[i];
+      board[cell] = opp;
+      const win = checkWin(board, size, opp);
+      board[cell] = 0;
+      if (win) return toRC(size, cell);
+    }
+
+    // 3) Defensa de puente
+    const bridge = findBridgeDefenseMove(board, size, aiPlayer);
+    if (bridge !== -1) return toRC(size, bridge);
+
+    let best;
+    if (difficulty === 'EASY') best = easyMove(board, size, empties, movesCount);
+    else if (difficulty === 'HARD') best = hardMove(board, size, aiPlayer, empties);
+    else best = mediumMove(board, size, aiPlayer, empties);
+
+    return toRC(size, best);
+  }
+
+  return {
+    NEIGHBOR_OFFSETS: NEIGHBOR_OFFSETS,
+    idx: idx,
+    neighbors: neighbors,
+    neighborIndices: neighborIndices,
+    emptyCells: emptyCells,
+    isFull: isFull,
+    checkWin: checkWin,
+    shortestPathDistance: shortestPathDistance,
+    canUsePieRule: canUsePieRule,
+    findBestMove: findBestMove
+  };
+});
