@@ -11,8 +11,10 @@ Versión web jugable del proyecto Hex (Android/Kotlin) con tres modos:
 Requisitos: [Node.js](https://nodejs.org) 18 o superior. No hay que instalar nada (`npm install` no es necesario).
 
 ```bash
-node web/server.js
+node server.js
 ```
+
+> Si en tu copia el juego está dentro de una subcarpeta `web/`, ejecuta `node web/server.js` desde la raíz del proyecto.
 
 Verás algo como:
 
@@ -27,7 +29,31 @@ Verás algo como:
 - **Dos personas en la misma red (Wi-Fi/LAN):** cada una abre la URL `http://<IP-del-servidor>:8080` que imprime el servidor. Si no conecta, permite el puerto 8080 en el firewall del sistema anfitrión.
 - **Internet:** despliega el servidor en cualquier hosting que ejecute Node (Railway, Render, Fly.io, un VPS…) o expón el puerto con un túnel (por ejemplo `cloudflared tunnel --url http://localhost:8080` o `ngrok http 8080`). El servidor usa `process.env.PORT` si está definido.
 
-También puedes abrir `web/index.html` directamente con doble clic: funcionan los modos local y vs IA; para el modo online hace falta el servidor arrancado en `http://localhost:8080` (el cliente lo usa automáticamente).
+También puedes abrir `index.html` directamente con doble clic: funcionan los modos local y vs IA; para el modo online hace falta el servidor arrancado en `http://localhost:8080` (el cliente lo usa automáticamente).
+
+## Publicar en GitHub Pages
+
+El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`, que publica automáticamente la parte estática del juego (local, vs IA, tutorial, estadísticas y ajustes) en **GitHub Pages** cada vez que se hace `push` a `main`.
+
+1. Sube los cambios a `main`.
+2. En GitHub ve a **Settings → Pages** y comprueba que la fuente es **GitHub Actions** (el propio flujo intenta habilitarla; si no, selecciónala a mano).
+3. Espera a que termine la acción **Publicar en GitHub Pages** (pestaña *Actions*).
+4. La URL será:
+
+   ```
+   https://yherrerar.github.io/hex/
+   ```
+
+**Importante:** GitHub Pages sólo sirve archivos estáticos, así que **no puede ejecutar `server.js`**. En esa URL funcionan los modos 2 jugadores y vs IA, pero para jugar **online** hay que desplegar el servidor Node aparte y decirle a la página dónde está:
+
+1. Despliega el servidor en un hosting Node. La forma más rápida es [Render](https://render.com):
+   - **New → Blueprint** y elige el repositorio `YherreraR/hex` (Render lee `render.yaml`).
+   - O **New → Web Service**: *Runtime* Node, *Build Command* vacío, *Start Command* `node server.js`.
+   - Copia la URL pública, p. ej. `https://hex-online.onrender.com`.
+2. Abre `https://yherrerar.github.io/hex/`, entra en **Ajustes → Servidor online**, pega esa URL y pulsa **Guardar**.
+3. Ya puedes crear salas desde GitHub Pages; el enlace de invitación incluye la URL del servidor (`?room=CODIGO&api=https://…`) para que el otro jugador no tenga que configurar nada.
+
+> El plan gratuito de Render suspende el servicio tras un rato sin uso: la primera petición puede tardar ~30 s en despertarlo. Si prefieres evitar eso, usa Railway, Fly.io o un VPS pequeño. También puedes abrir directamente la URL de Render y jugar ahí: ese servidor sirve el juego **y** la API en el mismo origen, sin configurar nada.
 
 ## Cómo jugar online
 

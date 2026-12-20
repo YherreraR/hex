@@ -1,0 +1,16 @@
+# Despliegue del servidor online en Render (plan gratuito).
+# 1. Entra en https://render.com, conecta tu cuenta de GitHub.
+# 2. New → Blueprint → elige el repositorio YherreraR/hex.
+# 3. Render detecta este archivo y crea el servicio "hex-online".
+# 4. Copia la URL pública (https://hex-online.onrender.com) y pégala en
+#    Ajustes → Servidor online (o en config.js) si usas GitHub Pages.
+services:
+  - type: web
+    name: hex-online
+    runtime: node
+    plan: free
+    startCommand: node server.js
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

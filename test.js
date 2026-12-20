@@ -6,6 +6,8 @@
 
 const assert = require('assert');
 const http = require('http');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const E = require(path.join(__dirname, 'engine.js'));
 const { server, rooms } = require(path.join(__dirname, 'server.js'));
@@ -282,8 +284,17 @@ async function serverTests() {
   });
   const js = await fetch(BASE + '/engine.js');
   ok('sirve engine.js', () => assert.strictEqual(js.status, 200));
-  const traversal = await fetch(BASE + '/..%2f..%2fpackage.json');
-  ok('bloquea path traversal', () => assert.ok(traversal.status === 404 || traversal.status === 403));
+  // path traversal: intenta salir de la carpeta web hacia un archivo real de fuera
+  const outsideFile = path.join(os.tmpdir(), 'hex-traversal-' + process.pid + '.txt');
+  fs.writeFileSync(outsideFile, 'contenido-secreto');
+  const relOutside = path.relative(__dirname, outsideFile).split(path.sep).map(encodeURIComponent).join('%2f');
+  const traversal = await fetch(BASE + '/' + relOutside);
+  const traversalBody = await traversal.text();
+  try { fs.unlinkSync(outsideFile); } catch (e) { /* */ }
+  ok('bloquea path traversal', () => {
+    assert.ok(traversal.status === 404 || traversal.status === 403, 'estado ' + traversal.status);
+    assert.ok(traversalBody.indexOf('contenido-secreto') === -1, 'no debe filtrar el archivo externo');
+  });
 }
 
 server.listen(PORT, '127.0.0.1', async () => {

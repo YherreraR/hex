@@ -9,9 +9,41 @@
   const el = U.el;
 
   const STORE_KEY = 'hex.online.v1';
-  const API_BASE = (location.protocol === 'file:' || !location.origin || location.origin === 'null')
-    ? 'http://localhost:8080'
-    : location.origin;
+  const API_KEY = 'hex.apiBase';
+
+  // Dominios que sólo sirven archivos estáticos (no ejecutan server.js).
+  const STATIC_HOSTS = /(\.github\.io|\.pages\.dev|\.netlify\.app|\.vercel\.app|\.surge\.sh|\.web\.app)$/i;
+
+  function normalizeBase(value) {
+    if (!value) return '';
+    const s = String(value).trim().replace(/\/+$/, '');
+    if (!/^https?:\/\/[^\s]+$/i.test(s)) return '';
+    return s;
+  }
+  function storedApiBase() {
+    try { return normalizeBase(localStorage.getItem(API_KEY) || ''); } catch (e) { return ''; }
+  }
+  function saveApiBase(value) {
+    const clean = normalizeBase(value);
+    try {
+      if (clean) localStorage.setItem(API_KEY, clean);
+      else localStorage.removeItem(API_KEY);
+    } catch (e) { /* */ }
+    return clean;
+  }
+  /**
+   * URL del servidor online:
+   *  1. La guardada por el usuario (Ajustes) o config.js.
+   *  2. En file:// o en un hosting estático, vacío si no hay nada configurado.
+   *  3. En el resto, el mismo origen (el juego lo sirve server.js).
+   */
+  function apiBase() {
+    const explicit = storedApiBase() || normalizeBase(global.HEX_CONFIG && global.HEX_CONFIG.apiBase);
+    if (explicit) return explicit;
+    if (location.protocol === 'file:') return 'http://localhost:8080';
+    if (STATIC_HOSTS.test(location.hostname)) return '';
+    return location.origin;
+  }
 
   const session = {
     code: '',
@@ -60,15 +92,19 @@
 
   // ------------------------------------------------------------ API
   async function api(pathname, body) {
+    const base = apiBase();
+    if (!base) {
+      throw new Error('No hay servidor online configurado. Ve a Ajustes → Servidor online o despliega server.js (ver README).');
+    }
     let res;
     try {
-      res = await fetch(API_BASE + pathname, {
+      res = await fetch(base + pathname, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body || {})
       });
     } catch (e) {
-      throw new Error('No se pudo conectar con el servidor. Arráncalo con: node web/server.js');
+      throw new Error('No se pudo conectar con el servidor (' + base + '). Comprueba que esté encendido.');
     }
     let data = {};
     try { data = await res.json(); } catch (e) { /* */ }
@@ -85,8 +121,13 @@
   }
 
   function inviteLink() {
-    const base = API_BASE.replace(/\/$/, '');
-    return base + '/?room=' + session.code;
+    const base = apiBase();
+    if (!base) return location.href;
+    if (base === location.origin) return base + '/?room=' + session.code;
+    // Página estática (GitHub Pages) + servidor externo: el invitado necesita
+    // saber también la URL del servidor, así que viaja en el parámetro `api`.
+    const page = location.protocol === 'file:' ? base + '/' : location.origin + location.pathname;
+    return page + '?room=' + session.code + '&api=' + encodeURIComponent(base);
   }
 
   async function copyText(text, okMessage) {
@@ -142,8 +183,10 @@
 
   function connect() {
     if (!session.code || !session.token) return;
+    const base = apiBase();
+    if (!base) { setConn('bad', 'Sin servidor'); return; }
     if (session.es) { try { session.es.close(); } catch (e) { /* */ } }
-    const url = API_BASE + '/api/events?code=' + encodeURIComponent(session.code) + '&token=' + encodeURIComponent(session.token);
+    const url = base + '/api/events?code=' + encodeURIComponent(session.code) + '&token=' + encodeURIComponent(session.token);
     let es;
     try {
       es = new EventSource(url);
@@ -440,14 +483,17 @@
   }
 
   async function refreshState() {
+    const base = apiBase();
+    if (!base) return;
     try {
-      const res = await fetch(API_BASE + '/api/state?code=' + encodeURIComponent(session.code) + '&token=' + encodeURIComponent(session.token));
+      const res = await fetch(base + '/api/state?code=' + encodeURIComponent(session.code) + '&token=' + encodeURIComponent(session.token));
       const data = await res.json();
       if (res.ok && data.state) applyState(data.state);
     } catch (e) { /* sin conexión */ }
   }
 
   async function createRoom() {
+    if (!apiBase()) { promptServerConfig(); return; }
     const name = (el('onlineName').value || '').trim();
     const prefs = app().prefs;
     app().state.prefs.name = name;
@@ -462,6 +508,7 @@
   }
 
   async function joinRoom(code) {
+    if (!apiBase()) { promptServerConfig(); return; }
     const clean = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     if (clean.length !== 6) { onlineError('El código debe tener 6 caracteres'); return; }
     const name = (el('onlineName').value || '').trim();
@@ -541,6 +588,39 @@
       .catch(function (err) { U.toast(err.message); });
   }
 
+  // ------------------------------------------------------------ disponibilidad
+  function updateOnlineAvailability() {
+    const base = apiBase();
+    const createBtn = el('btnCreateRoom');
+    const joinBtn = el('btnJoinRoom');
+    if (createBtn) createBtn.disabled = !base;
+    if (joinBtn) joinBtn.disabled = !base;
+
+    const notice = el('onlineNotice');
+    if (notice) {
+      notice.classList.toggle('hidden', !!base);
+      if (!base) {
+        notice.innerHTML = 'Este sitio es estático (GitHub Pages) y no puede ejecutar el servidor de salas. ' +
+          'Despliega <code>server.js</code> en Render o Railway y pega su URL en ' +
+          '<strong>Ajustes → Servidor online</strong>. Los modos <strong>2 jugadores</strong> y ' +
+          '<strong>vs IA</strong> funcionan sin servidor.';
+      }
+    }
+
+    const status = el('apiBaseStatus');
+    if (status) status.textContent = base ? 'Servidor online: ' + base : 'Sin servidor online configurado.';
+
+    const field = el('optApiBase');
+    if (field && document.activeElement !== field) {
+      field.value = base && base !== location.origin ? base : '';
+    }
+  }
+
+  function promptServerConfig() {
+    U.toast('Configura la URL del servidor online en Ajustes', 3600);
+    app().showScreen('settings');
+  }
+
   // ------------------------------------------------------------ init
   function init() {
     el('btnCreateRoom').addEventListener('click', createRoom);
@@ -561,9 +641,28 @@
       if (session.state) swap();
     });
 
-    updateResumeBox();
+    const saveServer = function () {
+      const raw = (el('optApiBase').value || '').trim();
+      if (raw && !/^https?:\/\//i.test(raw)) {
+        U.toast('La URL debe empezar por http:// o https://');
+        return;
+      }
+      saveApiBase(raw);
+      updateOnlineAvailability();
+      U.toast(raw ? 'Servidor online guardado' : 'Usando el mismo servidor del juego');
+    };
+    el('btnSaveApi').addEventListener('click', saveServer);
+    el('optApiBase').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') saveServer();
+    });
 
     const params = new URLSearchParams(location.search);
+    const apiParam = params.get('api');
+    if (apiParam && saveApiBase(apiParam)) U.toast('Servidor online configurado por el enlace');
+
+    updateOnlineAvailability();
+    updateResumeBox();
+
     const room = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     const creds = loadCreds();
     if (room) {
@@ -594,6 +693,7 @@
     createRoom: createRoom,
     joinRoom: joinRoom,
     session: session,
-    API_BASE: API_BASE
+    apiBase: apiBase,
+    updateOnlineAvailability: updateOnlineAvailability
   };
 })(typeof window !== 'undefined' ? window : globalThis);

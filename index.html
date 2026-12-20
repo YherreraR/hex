@@ -80,6 +80,7 @@
         <div class="card" id="onlineCard">
           <h2>Jugar online con otra persona</h2>
           <p class="hint" id="onlineHint">Crea una sala y comparte el enlace o el código con tu rival. El servidor sincroniza la partida en tiempo real.</p>
+          <div class="notice hidden" id="onlineNotice"></div>
           <label class="field">
             <span>Tu nombre</span>
             <input type="text" id="onlineName" maxlength="20" placeholder="Jugador" autocomplete="nickname">
@@ -264,6 +265,15 @@
           <div class="row toggle-row"><label for="optAnim">Animaciones de colocación</label><label class="switch"><input type="checkbox" id="optAnim" checked><span></span></label></div>
         </div>
         <div class="card">
+          <h2>Servidor online</h2>
+          <p class="hint">URL del servidor Node (<code>server.js</code>) que gestiona las salas. Déjala vacía si el propio servidor sirve el juego (Render, localhost…). En GitHub Pages es obligatorio configurarla para jugar online.</p>
+          <div class="join-row" style="margin-top:10px">
+            <input type="url" id="optApiBase" placeholder="https://hex-online.onrender.com" spellcheck="false" autocomplete="off">
+            <button class="btn" id="btnSaveApi">Guardar</button>
+          </div>
+          <p class="hint" id="apiBaseStatus"></p>
+        </div>
+        <div class="card">
           <h2>Datos</h2>
           <p class="hint">Las preferencias y estadísticas se guardan sólo en este navegador.</p>
           <button class="btn danger" id="btnResetAll">Borrar estadísticas y preferencias</button>
@@ -294,6 +304,7 @@
 <script src="engine.js"></script>
 <script src="ui.js"></script>
 <script src="app.js"></script>
+<script src="config.js"></script>
 <script src="online.js"></script>
 </body>
 </html>
