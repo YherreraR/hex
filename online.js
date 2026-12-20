@@ -150,6 +150,34 @@
     }
   }
 
+  // ------------------------------------------------------------ QR
+  /** Genera el SVG del código QR (librería qr.js, sin red). */
+  function qrSvg(text) {
+    if (!text || typeof global.qrcode !== 'function') return '';
+    try {
+      const qr = global.qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      return qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true });
+    } catch (e) { return ''; }
+  }
+  function renderQr(node, text) {
+    if (!node) return;
+    if (node.dataset.qr === text && node.innerHTML) return;
+    node.innerHTML = qrSvg(text);
+    node.dataset.qr = text;
+  }
+  function openQrModal() {
+    if (!session.code) return;
+    el('qrModalImg').innerHTML = qrSvg(inviteLink());
+    el('qrModalCode').textContent = session.code;
+    el('qrModal').classList.remove('hidden');
+  }
+  function closeQrModal() {
+    const m = el('qrModal');
+    if (m) m.classList.add('hidden');
+  }
+
   // ------------------------------------------------------------ sesión
   function attach(data) {
     session.code = data.code;
@@ -158,6 +186,7 @@
     session.state = data.state;
     session.shownRound = data.state.round || 1;
     session.resultShown = false;
+    session.wasWaiting = data.state.status === 'waiting';
     app().state.online = session;
     saveCreds();
     onlineError('');
@@ -167,6 +196,9 @@
   }
 
   function detach() {
+    closeQrModal();
+    const wq = el('waitQr');
+    if (wq) { wq.innerHTML = ''; delete wq.dataset.qr; }
     if (session.es) {
       try { session.es.close(); } catch (e) { /* */ }
     }
@@ -179,6 +211,7 @@
     session.slot = 0;
     session.state = null;
     session.resultShown = false;
+    session.wasWaiting = false;
   }
 
   function connect() {
@@ -340,8 +373,12 @@
     if (waiting) {
       el('waitCode').textContent = st.code;
       el('waitTitle').textContent = 'Esperando rival…';
-      el('waitText').textContent = 'Comparte este enlace o el código con la otra persona.';
+      el('waitText').textContent = 'Que escanee el código QR o comparte el enlace con la otra persona.';
+      renderQr(el('waitQr'), inviteLink());
     }
+    // Al empezar la partida (el rival acaba de entrar) cerramos el QR si estaba abierto.
+    if (!waiting && session.wasWaiting) closeQrModal();
+    session.wasWaiting = waiting;
 
     // pie rule
     const canPie = !finished && !waiting && st.pieRuleEnabled && !st.pieRuleUsed &&
@@ -637,6 +674,12 @@
     el('btnCopyLink').addEventListener('click', function () { copyText(inviteLink(), 'Enlace copiado'); });
     el('btnCopyLink2').addEventListener('click', function () { copyText(inviteLink(), 'Enlace copiado'); });
     el('btnCopyCode').addEventListener('click', function () { copyText(session.code, 'Código copiado'); });
+    el('btnShowQr').addEventListener('click', openQrModal);
+    el('btnQrClose').addEventListener('click', closeQrModal);
+    el('btnQrCopy').addEventListener('click', function () { copyText(inviteLink(), 'Enlace copiado'); });
+    el('qrModal').addEventListener('click', function (e) {
+      if (e.target === el('qrModal')) closeQrModal();
+    });
     el('btnSwap').addEventListener('click', function () {
       if (session.state) swap();
     });
@@ -694,6 +737,7 @@
     joinRoom: joinRoom,
     session: session,
     apiBase: apiBase,
+    inviteLink: inviteLink,
     updateOnlineAvailability: updateOnlineAvailability
   };
 })(typeof window !== 'undefined' ? window : globalThis);

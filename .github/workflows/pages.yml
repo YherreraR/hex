@@ -27,7 +27,7 @@ jobs:
       - name: Preparar el sitio estático
         run: |
           mkdir -p _site
-          cp index.html styles.css engine.js ui.js app.js online.js config.js _site/
+          cp index.html styles.css engine.js ui.js app.js online.js config.js qr.js _site/
           touch _site/.nojekyll
 
       - name: Configurar GitHub Pages

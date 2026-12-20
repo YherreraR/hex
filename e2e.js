@@ -219,6 +219,11 @@ async function run() {
     const code = await A.eval('HexOnline.session.code');
     ok('Ana crea la sala y ve el código', /^[A-Z0-9]{6}$/.test(code));
     ok('overlay de espera visible para el anfitrión', await A.eval('!document.getElementById("waitOverlay").classList.contains("hidden")'));
+    ok('la sala de espera muestra el QR de invitación', await A.eval('!!document.querySelector("#waitQr svg") && document.querySelector("#waitQr").dataset.qr === HexOnline.inviteLink() && HexOnline.inviteLink().indexOf("?room=" + HexOnline.session.code) !== -1'));
+    await A.click('#btnShowQr');
+    ok('el botón QR abre el modal con el QR y el código', await A.eval('!document.getElementById("qrModal").classList.contains("hidden") && !!document.querySelector("#qrModalImg svg") && document.getElementById("qrModalCode").textContent === HexOnline.session.code'));
+    await A.click('#btnQrClose');
+    ok('el modal QR se cierra', await A.eval('document.getElementById("qrModal").classList.contains("hidden")'));
 
     // Beto entra mediante el enlace de invitación (limpiamos el localStorage
     // compartido por las pestañas para simular otro dispositivo).

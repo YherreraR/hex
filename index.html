@@ -120,6 +120,7 @@
           <div class="online-bar hidden" id="onlineBar">
             <div class="room-chip" title="Código de sala"><span>Sala</span><strong id="roomCode">------</strong></div>
             <span class="conn" id="connState">Conectando…</span>
+            <button class="btn small ghost" id="btnShowQr" title="Mostrar código QR de invitación">QR</button>
             <button class="btn small ghost" id="btnCopyLink">Copiar enlace</button>
             <button class="btn small ghost hidden" id="btnCopyCode">Copiar código</button>
           </div>
@@ -137,6 +138,8 @@
                 <h3 id="waitTitle">Esperando rival…</h3>
                 <p id="waitText">Comparte el código o el enlace de la sala.</p>
                 <div class="wait-code" id="waitCode">------</div>
+                <div class="wait-qr" id="waitQr" aria-label="Código QR de invitación"></div>
+                <p class="wait-qr-hint">O escanea el QR con la cámara del móvil</p>
                 <button class="btn primary" id="btnCopyLink2">Copiar enlace de invitación</button>
               </div>
             </div>
@@ -298,6 +301,20 @@
     </div>
   </div>
 
+  <!-- Modal código QR de invitación -->
+  <div class="modal hidden" id="qrModal" role="dialog" aria-modal="true">
+    <div class="modal-card qr-card">
+      <h2>Invita a tu rival</h2>
+      <p>Que escanee este código QR con la cámara del móvil o comparte el enlace.</p>
+      <div class="qr-box" id="qrModalImg"></div>
+      <div class="wait-code" id="qrModalCode">------</div>
+      <div class="modal-actions">
+        <button class="btn primary big" id="btnQrCopy">Copiar enlace</button>
+        <button class="btn ghost big" id="btnQrClose">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 </div>
 
@@ -305,6 +322,7 @@
 <script src="ui.js"></script>
 <script src="app.js"></script>
 <script src="config.js"></script>
+<script src="qr.js"></script>
 <script src="online.js"></script>
 </body>
 </html>

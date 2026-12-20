@@ -58,8 +58,8 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`, que pu
 ## Cómo jugar online
 
 1. En la pantalla de inicio elige **Online**, escribe tu nombre, elige tamaño de tablero y pulsa **Crear sala**.
-2. Se te muestra un **código de 6 caracteres** y un enlace `http://…/?room=CODIGO`. Pulsa **Copiar enlace** y mándaselo a la otra persona (WhatsApp, Telegram, etc.). Mientras tanto verás «Esperando rival…».
-3. La otra persona abre el enlace, escribe su nombre y pulsa **Unirse**.
+2. Se te muestra un **código de 6 caracteres**, un **código QR** y un enlace `http://…/?room=CODIGO`. La otra persona puede **escanear el QR con la cámara del móvil** o abrir el enlace que le envíes. El botón **QR** de la barra superior vuelve a mostrar el QR en cualquier momento.
+3. Al escanear o abrir el enlace, la otra persona escribe su nombre y pulsa **Unirse**. Mientras tanto verás «Esperando rival…».
 4. La partida empieza automáticamente. Cada jugada se envía al servidor, que la valida y la difunde a ambos jugadores al instante (Server-Sent Events).
 5. Reglas y opciones:
    - **Regla del pastel (pie rule):** tras la primera jugada de Rojo, Azul puede pulsar **Intercambiar (pastel)**: la piedra inicial pasa a ser suya y Rojo mueve de nuevo. Se decide en la pantalla, con el tablero a la vista.
@@ -81,6 +81,7 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`, que pu
 - **IA:** Fácil, Medio (distancia de camino mínimo) y Avanzado (búsqueda de 2 jugadas + defensa de puentes). La IA también usa la regla del pastel si la apertura es central.
 - **Local:** deshacer, rehacer, pista, regla del pastel y cronómetro.
 - **Regla de victoria:** todos juegan con la misma regla básica: gana quien conecte arriba–abajo **o** izquierda–derecha; las esquinas cuentan para ambos lados (vértices en común).
+- **Invitación online con QR:** al crear una sala se muestra un código QR (generado en el propio navegador) que abre el enlace de invitación con la sala ya rellena.
 - **Temas:** Clásico, Neón Dark, Madera Rústica y Selva & Coral (los mismos colores que la app Android).
 - **Tablero SVG** con zoom (rueda del ratón o botones ＋/－) y arrastre para mover la vista; ruta ganadora resaltada y última jugada marcada.
 - **Sonidos** generados con WebAudio (se pueden desactivar en Ajustes).
@@ -98,7 +99,8 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`, que pu
 | `styles.css` | Estilos y temas (variables CSS). |
 | `ui.js` | Temas, `BoardView` (tablero SVG, zoom/pan, pista animada), sonido y utilidades. |
 | `app.js` | Lógica de partida local y vs IA, pantallas, estadísticas, tutorial y preferencias. |
-| `online.js` | Cliente online: salas, `EventSource` (SSE), acciones, reconexión y render del estado del servidor. |
+| `online.js` | Cliente online: salas, `EventSource` (SSE), acciones, reconexión, enlace de invitación, QR y render del estado del servidor. |
+| `qr.js` | Generador de códigos QR (librería `qrcode-generator` 1.4.4, MIT, incluida localmente; sin peticiones de red). Se usa para el QR de invitación a la sala. |
 | `test.js` | Pruebas del motor y del flujo completo del servidor (`node web/test.js`). |
 | `e2e.js` | Prueba de extremo a extremo en Chrome/Edge headless con dos pestañas (`node web/e2e.js`). |
 
@@ -111,8 +113,8 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`, que pu
 ## Pruebas
 
 ```bash
-node web/test.js   # 35 pruebas: motor (incl. regla de lados y vértices) + API + SSE + victoria + pastel + revancha
-node web/e2e.js    # 37 comprobaciones en Chrome headless (local, IA, tutorial, ajustes y online con 2 pestañas)
+node web/test.js   # 37 pruebas: motor (incl. regla de lados y vértices) + API + SSE + victoria + pastel + revancha
+node web/e2e.js    # 40 comprobaciones en Chrome headless (local, IA, tutorial, ajustes y online con 2 pestañas)
 ```
 
 `e2e.js` busca Chrome o Edge instalado; puedes indicar otra ruta con la variable de entorno `CHROME_PATH`.
