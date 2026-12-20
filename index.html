@@ -154,8 +154,8 @@
               </div>
             </div>
             <div class="players-list">
-              <div class="player-row" id="p1Row"><span class="stone-dot p1"></span><span class="pname" id="p1Name">Rojo</span><span class="goal">↕ Arriba–Abajo</span><span class="offline-flag hidden" id="p1Offline">sin conexión</span></div>
-              <div class="player-row" id="p2Row"><span class="stone-dot p2"></span><span class="pname" id="p2Name">Azul</span><span class="goal">↔ Izq.–Der.</span><span class="offline-flag hidden" id="p2Offline">sin conexión</span></div>
+              <div class="player-row" id="p1Row"><span class="stone-dot p1"></span><span class="pname" id="p1Name">Rojo</span><span class="goal" title="Gana conectando arriba–abajo o izquierda–derecha; las esquinas valen para ambos lados">↕ o ↔ Cualquier par</span><span class="offline-flag hidden" id="p1Offline">sin conexión</span></div>
+              <div class="player-row" id="p2Row"><span class="stone-dot p2"></span><span class="pname" id="p2Name">Azul</span><span class="goal" title="Gana conectando arriba–abajo o izquierda–derecha; las esquinas valen para ambos lados">↕ o ↔ Cualquier par</span><span class="offline-flag hidden" id="p2Offline">sin conexión</span></div>
             </div>
           </div>
 
@@ -193,9 +193,9 @@
         <div class="tut-grid">
           <div class="card">
             <h2>Objetivo</h2>
-            <p><strong class="c-p1">Rojo</strong> gana si conecta una cadena continua de sus piedras desde el borde <strong>superior</strong> hasta el <strong>inferior</strong>.</p>
-            <p><strong class="c-p2">Azul</strong> gana si conecta el borde <strong>izquierdo</strong> con el <strong>derecho</strong>.</p>
-            <p>Los tableros son de esquinas hexagonales: las piedras se conectan por sus 6 lados, nunca en diagonal.</p>
+            <p><strong>Cada jugador</strong> (Rojo o Azul) gana si conecta una cadena continua de sus propias piedras entre <strong>cualquiera de los dos pares de lados opuestos</strong>: <strong>arriba–abajo</strong> o <strong>izquierda–derecha</strong>.</p>
+            <p><strong>Los vértices pertenecen a ambos lados:</strong> una casilla de esquina toca los dos bordes que se unen en ella. La esquina superior izquierda cuenta como <em>arriba</em> y también como <em>izquierda</em>; la superior derecha, como <em>arriba</em> y <em>derecha</em>; la inferior izquierda, como <em>abajo</em> e <em>izquierda</em>; y la inferior derecha, como <em>abajo</em> y <em>derecha</em>.</p>
+            <p>Las piedras se conectan por sus 6 lados, nunca en diagonal. Gana quien complete primero una conexión, sin importar el color ni cuál de las dos direcciones haya usado.</p>
           </div>
           <div class="card">
             <h2>Reglas</h2>

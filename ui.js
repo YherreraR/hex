@@ -116,6 +116,11 @@
   function coordLabel(size, r, c) {
     return String.fromCharCode(65 + c) + (r + 1);
   }
+  /** Texto de la dirección ganadora a partir de la ruta devuelta por checkWin. */
+  function winText(size, path) {
+    const dir = global.HexEngine ? global.HexEngine.winDirection(size, path) : null;
+    return dir === 'LR' ? 'izquierda con derecha' : 'arriba con abajo';
+  }
   let toastTimer = null;
   function toast(message, ms) {
     const node = el('toast');
@@ -127,6 +132,7 @@
   }
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  let boardSeq = 0;
 
   /**
    * Tablero SVG interactivo.
@@ -143,6 +149,7 @@
       this.geom = null;
       this.interactive = true;
       this.lastState = null;
+      this.gradId = 'goalBand' + (++boardSeq);
       this._bindEvents();
     }
 
@@ -284,13 +291,29 @@
       s2b.setAttribute('offset', '100%'); s2b.style.stopColor = 'var(--p2)';
       grad2.appendChild(s2a); grad2.appendChild(s2b);
       defs.appendChild(grad1); defs.appendChild(grad2);
+
+      // Gradiente para las bandas de los lados: cualquier jugador puede ganar
+      // por cualquiera de los dos pares de lados opuestos.
+      const goalGrad = document.createElementNS(SVG_NS, 'linearGradient');
+      goalGrad.setAttribute('id', this.gradId);
+      goalGrad.setAttribute('gradientUnits', 'userSpaceOnUse');
+      goalGrad.setAttribute('x1', String(minX)); goalGrad.setAttribute('y1', String(minY));
+      goalGrad.setAttribute('x2', String(maxX)); goalGrad.setAttribute('y2', String(maxY));
+      const gg0 = document.createElementNS(SVG_NS, 'stop');
+      gg0.setAttribute('offset', '0%'); gg0.style.stopColor = 'var(--p1l)';
+      const gg1 = document.createElementNS(SVG_NS, 'stop');
+      gg1.setAttribute('offset', '50%'); gg1.style.stopColor = 'var(--win)';
+      const gg2 = document.createElementNS(SVG_NS, 'stop');
+      gg2.setAttribute('offset', '100%'); gg2.style.stopColor = 'var(--p2l)';
+      goalGrad.appendChild(gg0); goalGrad.appendChild(gg1); goalGrad.appendChild(gg2);
+      defs.appendChild(goalGrad);
       this.svg.appendChild(defs);
 
       this.root = document.createElementNS(SVG_NS, 'g');
       this.root.setAttribute('id', 'boardRoot');
       this.svg.appendChild(this.root);
 
-      // bandas laterales (objetivos)
+      // bandas laterales (objetivos): las cuatro sirven para ambos jugadores
       const bands = document.createElementNS(SVG_NS, 'g');
       bands.setAttribute('class', 'bands');
       bands.setAttribute('stroke-width', '14');
@@ -298,20 +321,21 @@
       bands.setAttribute('opacity', '0.85');
       bands.setAttribute('pointer-events', 'none');
       const gap = 26;
-      const addLine = (x1, y1, x2, y2, colorVar) => {
+      const bandStroke = 'url(#' + this.gradId + ')';
+      const addLine = (x1, y1, x2, y2, stroke) => {
         const ln = document.createElementNS(SVG_NS, 'line');
         ln.setAttribute('x1', x1); ln.setAttribute('y1', y1);
         ln.setAttribute('x2', x2); ln.setAttribute('y2', y2);
-        ln.style.stroke = colorVar;
+        ln.style.stroke = stroke;
         bands.appendChild(ln);
       };
-      addLine(0, minY - gap, (sizeN - 1) * W, minY - gap, 'var(--p1)');
-      addLine((sizeN - 1) * W / 2, maxY + gap, (sizeN - 1) * W / 2 + (sizeN - 1) * W, maxY + gap, 'var(--p1)');
-      addLine(minX - gap, 0, minX - gap + (sizeN - 1) * W / 2, (sizeN - 1) * 1.5 * R, 'var(--p2)');
+      addLine(0, minY - gap, (sizeN - 1) * W, minY - gap, bandStroke);
+      addLine((sizeN - 1) * W / 2, maxY + gap, (sizeN - 1) * W / 2 + (sizeN - 1) * W, maxY + gap, bandStroke);
+      addLine(minX - gap, 0, minX - gap + (sizeN - 1) * W / 2, (sizeN - 1) * 1.5 * R, bandStroke);
       // borde derecho: las casillas (r, size-1) se desplazan a la derecha según baja la fila
       const bx0 = (sizeN - 1) * W + W / 2 + gap;
       const bx1 = 1.5 * (sizeN - 1) * W + W / 2 + gap;
-      addLine(bx0, 0, bx1, (sizeN - 1) * 1.5 * R, 'var(--p2)');
+      addLine(bx0, 0, bx1, (sizeN - 1) * 1.5 * R, bandStroke);
       this.root.appendChild(bands);
 
       const cellsLayer = document.createElementNS(SVG_NS, 'g');
@@ -490,6 +514,7 @@
     esc: esc,
     formatTime: formatTime,
     coordLabel: coordLabel,
+    winText: winText,
     toast: toast
   };
 })(typeof window !== 'undefined' ? window : globalThis);

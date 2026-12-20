@@ -200,13 +200,13 @@
     if (g.winner) {
       const name = gamePlayerName(g.winner);
       el('turnLabel').textContent = '¡Gana ' + name + '!';
-      el('turnSub').textContent = g.winner === 1 ? 'Conectó arriba con abajo' : 'Conectó izquierda con derecha';
+      el('turnSub').textContent = 'Conectó ' + U.winText(g.size, g.winningPath);
     } else if (g.endedAt) {
       el('turnLabel').textContent = 'Empate';
       el('turnSub').textContent = 'Tablero completo';
     } else {
       el('turnLabel').textContent = (g.mode === 'AI' && g.current === g.humanPlayer) ? 'Tu turno' : 'Turno de ' + gamePlayerName(g.current);
-      el('turnSub').textContent = g.current === 1 ? 'Rojo · conecta arriba–abajo' : 'Azul · conecta izquierda–derecha';
+      el('turnSub').textContent = (g.current === 1 ? 'Rojo' : 'Azul') + ' · conecta arriba–abajo o izq.–der.';
       if (g.thinking) el('turnSub').textContent = 'La IA está pensando…';
     }
 
@@ -333,7 +333,7 @@
       emoji = humanWon ? '🏆' : '🤖';
     } else {
       title = '¡Gana ' + gamePlayerName(g.winner) + '!';
-      subtitle = g.winner === 1 ? 'Rojo conectó arriba con abajo.' : 'Azul conectó izquierda con derecha.';
+      subtitle = gamePlayerName(g.winner) + ' conectó ' + U.winText(g.size, g.winningPath) + '.';
       emoji = '🏆';
     }
 
@@ -629,7 +629,7 @@
       t.winner = t.current;
       t.path = win;
       U.Sound.win();
-      U.toast(t.winner === 1 ? '¡Rojo conectó arriba con abajo!' : '¡Azul conectó izquierda con derecha!');
+      U.toast('¡' + (t.winner === 1 ? 'Rojo' : 'Azul') + ' conectó ' + U.winText(t.size, t.path) + '!');
     } else {
       t.current = 3 - t.current;
     }

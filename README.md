@@ -80,6 +80,7 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`, que pu
 - **Tableros:** 7×7, 9×9, 11×11 (estándar) y 13×13.
 - **IA:** Fácil, Medio (distancia de camino mínimo) y Avanzado (búsqueda de 2 jugadas + defensa de puentes). La IA también usa la regla del pastel si la apertura es central.
 - **Local:** deshacer, rehacer, pista, regla del pastel y cronómetro.
+- **Regla de victoria:** todos juegan con la misma regla básica: gana quien conecte arriba–abajo **o** izquierda–derecha; las esquinas cuentan para ambos lados (vértices en común).
 - **Temas:** Clásico, Neón Dark, Madera Rústica y Selva & Coral (los mismos colores que la app Android).
 - **Tablero SVG** con zoom (rueda del ratón o botones ＋/－) y arrastre para mover la vista; ruta ganadora resaltada y última jugada marcada.
 - **Sonidos** generados con WebAudio (se pueden desactivar en Ajustes).
@@ -91,7 +92,7 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`, que pu
 
 | Archivo | Contenido |
 | --- | --- |
-| `engine.js` | Motor puro del juego: `checkWin` (BFS), `shortestPathDistance` (0-1 BFS), regla del pastel, IA. Funciona en navegador (`window.HexEngine`) y en Node (`require`). |
+| `engine.js` | Motor puro del juego: `checkWin` (BFS en ambas direcciones), `winDirection`, `shortestPathDistance` (0-1 BFS, mejor de las dos direcciones), regla del pastel, IA. Funciona en navegador (`window.HexEngine`) y en Node (`require`). |
 | `server.js` | Servidor HTTP sin dependencias: sirve los archivos estáticos y la API de salas (`/api/create`, `/api/join`, `/api/move`, `/api/swap`, `/api/rematch`, `/api/resign`, `/api/leave`, `/api/state`, `/api/events` SSE). |
 | `index.html` | Estructura de la interfaz (pantallas Inicio, Juego, Tutorial, Estadísticas, Ajustes). |
 | `styles.css` | Estilos y temas (variables CSS). |
@@ -103,13 +104,15 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`, que pu
 
 ### Representación del tablero
 
-`board` es un array plano de `size * size`: `0` vacío, `1` Rojo (conecta arriba↔abajo), `2` Azul (conecta izquierda↔derecha). Índice `r * size + c`. Vecinos: `(-1,-1), (-1,0), (0,-1), (0,1), (1,-1), (1,0)`.
+`board` es un array plano de `size * size`: `0` vacío, `1` Rojo, `2` Azul. Índice `r * size + c`. Vecinos: `(-1,-1), (-1,0), (0,-1), (0,1), (1,-1), (1,0)`.
+
+**Regla de victoria:** ambos jugadores ganan conectando **cualquiera de los dos pares de lados opuestos**: arriba↔abajo (fila 0 ↔ fila `size-1`) o izquierda↔derecha (columna 0 ↔ columna `size-1`). Da igual el color y la dirección. Las casillas de las esquinas (vértices) pertenecen a ambos lados a la vez: `(0,0)` toca arriba e izquierda; `(0,size-1)` toca arriba y derecha; `(size-1,0)` toca abajo e izquierda; `(size-1,size-1)` toca abajo y derecha. Tocar dos lados contiguos (p. ej. arriba e izquierda) no basta. `HexEngine.checkWin` devuelve la ruta y `HexEngine.winDirection` indica `'TB'` o `'LR'`; `shortestPathDistance` usa la mejor de las dos direcciones.
 
 ## Pruebas
 
 ```bash
-node web/test.js   # 31 pruebas: motor + API + SSE + victoria + pastel + revancha
-node web/e2e.js    # 35 comprobaciones en Chrome headless (local, IA, tutorial, ajustes y online con 2 pestañas)
+node web/test.js   # 35 pruebas: motor (incl. regla de lados y vértices) + API + SSE + victoria + pastel + revancha
+node web/e2e.js    # 37 comprobaciones en Chrome headless (local, IA, tutorial, ajustes y online con 2 pestañas)
 ```
 
 `e2e.js` busca Chrome o Edge instalado; puedes indicar otra ruta con la variable de entorno `CHROME_PATH`.

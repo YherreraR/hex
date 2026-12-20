@@ -39,6 +39,59 @@ ok('P2 gana conectando izquierda con derecha', () => {
   assert.strictEqual(E.checkWin(b, size, 1), null);
 });
 
+ok('P1 también gana conectando izquierda con derecha', () => {
+  const size = 7;
+  const b = new Array(size * size).fill(0);
+  for (let c = 0; c < size; c++) b[3 * size + c] = 1;
+  const win = E.checkWin(b, size, 1);
+  assert.ok(win && win.length === size, 'ruta horizontal de 7 casillas');
+  assert.strictEqual(E.winDirection(size, win), 'LR');
+  assert.strictEqual(E.checkWin(b, size, 2), null);
+});
+
+ok('P2 también gana conectando arriba con abajo', () => {
+  const size = 7;
+  const b = new Array(size * size).fill(0);
+  for (let r = 0; r < size; r++) b[r * size + 3] = 2;
+  const win = E.checkWin(b, size, 2);
+  assert.ok(win && win.length === size, 'ruta vertical de 7 casillas');
+  assert.strictEqual(E.winDirection(size, win), 'TB');
+  assert.strictEqual(E.checkWin(b, size, 1), null);
+});
+
+ok('Los vértices (esquinas) pertenecen a ambos lados', () => {
+  const size = 7;
+  // La fila superior completa toca izquierda por (0,0) y derecha por (0,6):
+  // conecta izquierda↔derecha usando los vértices, aunque no toque la fila inferior.
+  const top = new Array(size * size).fill(0);
+  for (let c = 0; c < size; c++) top[c] = 1;
+  const winTop = E.checkWin(top, size, 1);
+  assert.ok(winTop, 'la fila superior conecta izquierda y derecha por las esquinas');
+  assert.strictEqual(E.winDirection(size, winTop), 'LR');
+
+  // Ruta de la esquina superior izquierda (0,0) a la inferior derecha (6,6):
+  // toca los cuatro lados, así que gana en ambas direcciones.
+  const diag = new Array(size * size).fill(0);
+  for (let r = 0; r < size; r++) diag[r * size] = 2;
+  for (let c = 1; c < size; c++) diag[(size - 1) * size + c] = 2;
+  const winDiag = E.checkWin(diag, size, 2);
+  assert.ok(winDiag, 'une dos esquinas opuestas');
+  assert.ok(E.winDirection(size, winDiag) === 'TB' || E.winDirection(size, winDiag) === 'LR');
+
+  // Tocar dos lados contiguos (arriba e izquierda) no es ganar.
+  const corner = new Array(size * size).fill(0);
+  corner[0] = 1; corner[1] = 1; corner[size] = 1;
+  assert.strictEqual(E.checkWin(corner, size, 1), null);
+});
+
+ok('shortestPathDistance elige la mejor de las dos direcciones', () => {
+  const size = 5;
+  const b = new Array(size * size).fill(0);
+  for (let c = 0; c < size; c++) b[2 * size + c] = 2; // fila 2 de P2: bloquea arriba↔abajo para P1
+  assert.strictEqual(E.shortestPathDistance(b, size, 1), 5); // a P1 le queda cruzar en horizontal
+  assert.strictEqual(E.shortestPathDistance(b, size, 2), 0); // P2 ya conectó izquierda↔derecha
+});
+
 ok('Cadena rota no gana', () => {
   const size = 7;
   const b = new Array(size * size).fill(0);
@@ -50,7 +103,10 @@ ok('Cadena rota no gana', () => {
 ok('Distancia 0 si ya conectado, y bloqueo total por el rival', () => {
   const size = 7;
   const b = new Array(size * size).fill(0);
-  for (let c = 0; c < size; c++) b[1 * size + c] = 2;
+  // P2 ocupa toda la fila 0 (conecta izquierda↔derecha por las esquinas) y toda
+  // la columna 0 (conecta arriba↔abajo): él ya ha ganado y a P1 le bloquea ambas direcciones.
+  for (let c = 0; c < size; c++) b[c] = 2;
+  for (let r = 0; r < size; r++) b[r * size] = 2;
   assert.strictEqual(E.shortestPathDistance(b, size, 2), 0);
   assert.strictEqual(E.shortestPathDistance(b, size, 1), 999);
 

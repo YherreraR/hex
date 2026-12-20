@@ -3,7 +3,10 @@
  * Funciona en navegador (window.HexEngine) y en Node (module.exports).
  *
  * Tablero: Uint8Array / Array plano de size*size.
- *   0 = vacío, 1 = Jugador 1 (Rojo, conecta arriba↔abajo), 2 = Jugador 2 (Azul, conecta izquierda↔derecha).
+ *   0 = vacío, 1 = Jugador 1 (Rojo), 2 = Jugador 2 (Azul).
+ * Regla de victoria: ambos jugadores ganan conectando CUALQUIERA de los dos
+ * pares de lados opuestos (arriba↔abajo o izquierda↔derecha). Las casillas de
+ * las esquinas (vértices) pertenecen a ambos lados a la vez.
  */
 (function (root, factory) {
   const api = factory();
@@ -69,13 +72,17 @@
   }
 
   /**
-   * Comprueba si `player` ha ganado y devuelve la ruta ganadora [{r,c},...] o null.
-   * P1 conecta fila 0 con fila size-1. P2 conecta columna 0 con columna size-1.
+   * Busca una cadena de piedras de `player` que una un par de lados opuestos.
+   *   vertical = true  -> arriba (fila 0) ↔ abajo (fila size-1)
+   *   vertical = false -> izquierda (columna 0) ↔ derecha (columna size-1)
+   * Devuelve la ruta [{r,c},...] o null.
+   * Las esquinas cuentan para ambos lados: (0,0) toca arriba e izquierda,
+   * (0,size-1) toca arriba y derecha, (size-1,0) abajo e izquierda, etc.
    */
-  function checkWin(board, size, player) {
+  function connectionPath(board, size, player, vertical) {
     const n = size * size;
     const start = [];
-    if (player === 1) {
+    if (vertical) {
       for (let c = 0; c < size; c++) if (board[c] === player) start.push(c);
     } else {
       for (let r = 0; r < size; r++) { const i = r * size; if (board[i] === player) start.push(i); }
@@ -100,7 +107,7 @@
       const cur = queue[head++];
       const r = rowOf(size, cur);
       const c = colOf(size, cur);
-      if (player === 1 ? r === size - 1 : c === size - 1) { end = cur; break; }
+      if (vertical ? r === size - 1 : c === size - 1) { end = cur; break; }
 
       const list = nbrs[cur];
       for (let k = 0; k < list.length; k++) {
@@ -120,11 +127,43 @@
   }
 
   /**
-   * Distancia mínima (nº de casillas vacías a rellenar) para conectar los lados
-   * del jugador. Las fichas propias cuestan 0 y las vacías 1; las del rival bloquean.
+   * Comprueba si `player` ha ganado y devuelve la ruta ganadora [{r,c},...] o null.
+   * Cualquiera de los dos jugadores gana al conectar CUALQUIERA de los dos pares
+   * de lados opuestos: arriba↔abajo (fila 0 ↔ fila size-1) o izquierda↔derecha
+   * (columna 0 ↔ columna size-1). Da igual el color y la dirección elegida.
+   * Los vértices pertenecen a ambos lados: una piedra en la esquina (0,0) toca
+   * arriba y también izquierda; la esquina (size-1,size-1) toca abajo y derecha.
+   */
+  function checkWin(board, size, player) {
+    return connectionPath(board, size, player, true) || connectionPath(board, size, player, false);
+  }
+
+  /**
+   * Dirección de una ruta ganadora: 'TB' (arriba↔abajo), 'LR'
+   * (izquierda↔derecha) o null si la ruta no une lados opuestos.
+   */
+  function winDirection(size, path) {
+    if (!path || !path.length) return null;
+    let top = false, bottom = false, left = false, right = false;
+    for (let k = 0; k < path.length; k++) {
+      const p = path[k];
+      if (p.r === 0) top = true;
+      if (p.r === size - 1) bottom = true;
+      if (p.c === 0) left = true;
+      if (p.c === size - 1) right = true;
+    }
+    if (top && bottom) return 'TB';
+    if (left && right) return 'LR';
+    return null;
+  }
+
+  /**
+   * Distancia mínima en UNA dirección (vertical u horizontal): nº de casillas
+   * vacías a rellenar para conectar el par de lados opuestos correspondiente.
+   * Las fichas propias cuestan 0 y las vacías 1; las del rival bloquean.
    * 0-1 BFS con cubos (bucket queue).
    */
-  function shortestPathDistance(board, size, player) {
+  function orientationDistance(board, size, player, vertical) {
     const n = size * size;
     const opp = 3 - player;
     const dist = new Int16Array(n);
@@ -132,17 +171,17 @@
     const buckets = new Array(n + 1);
     for (let i = 0; i <= n; i++) buckets[i] = [];
 
-    if (player === 1) {
-      for (let c = 0; c < size; c++) seed(c);
-    } else {
-      for (let r = 0; r < size; r++) seed(r * size);
-    }
-
     function seed(v) {
       const val = board[v];
       if (val === opp) return;
       const w = val === player ? 0 : 1;
       if (dist[v] === -1 || w < dist[v]) { dist[v] = w; buckets[w].push(v); }
+    }
+
+    if (vertical) {
+      for (let c = 0; c < size; c++) seed(c);
+    } else {
+      for (let r = 0; r < size; r++) seed(r * size);
     }
 
     const nbrs = neighborIndices(size);
@@ -154,7 +193,7 @@
         if (dist[cur] !== d) continue;
         const r = rowOf(size, cur);
         const c = colOf(size, cur);
-        if (player === 1 ? r === size - 1 : c === size - 1) return d;
+        if (vertical ? r === size - 1 : c === size - 1) return d;
 
         const list = nbrs[cur];
         for (let m = 0; m < list.length; m++) {
@@ -167,6 +206,17 @@
       }
     }
     return 999;
+  }
+
+  /**
+   * Distancia mínima para que `player` conecte cualquiera de los dos pares de
+   * lados opuestos (la mejor de las dos direcciones). La usa la IA.
+   */
+  function shortestPathDistance(board, size, player) {
+    const vertical = orientationDistance(board, size, player, true);
+    if (vertical === 0) return 0;
+    const horizontal = orientationDistance(board, size, player, false);
+    return Math.min(vertical, horizontal);
   }
 
   function canUsePieRule(movesCount, pieRuleEnabled, pieRuleUsed) {
@@ -361,6 +411,7 @@
     emptyCells: emptyCells,
     isFull: isFull,
     checkWin: checkWin,
+    winDirection: winDirection,
     shortestPathDistance: shortestPathDistance,
     canUsePieRule: canUsePieRule,
     findBestMove: findBestMove

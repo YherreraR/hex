@@ -159,6 +159,18 @@ async function run() {
     await A.waitFor('HexApp.state.game && HexApp.state.game.pieRuleUsed === true', 2000, 'swap pastel');
     ok('intercambio pastel: piedra pasa a P2 y P1 mueve', await A.eval('HexApp.state.game.board[0] === 2 && HexApp.state.game.current === 1 && HexApp.state.game.moves[0].isSwap === true'));
 
+    // Regla base: P1 también gana conectando izquierda↔derecha (fila 3 completa).
+    // P2 juega en la fila 1 (columnas 0..5): toca arriba e izquierda, lados contiguos, y no gana.
+    await A.click('#btnNew');
+    await A.waitFor('HexApp.state.game && HexApp.state.game.moves.length === 0 && HexApp.state.game.size === 7', 3000, 'nueva partida local');
+    for (let k = 0; k <= 6; k++) {
+      await A.cellClick(3, k, 7);
+      if (k < 6) await A.cellClick(1, k, 7);
+    }
+    await A.waitFor('HexApp.state.game.winner === 1', 3000, 'victoria horizontal de P1');
+    ok('P1 gana conectando izquierda con derecha (fila 3)', await A.eval('HexApp.state.game.winningPath.length === 7 && HexApp.state.game.current === 1'));
+    ok('el texto de victoria indica la dirección real', await A.eval('document.getElementById("turnSub").textContent === "Conectó izquierda con derecha" && document.getElementById("resSubtitle").textContent.indexOf("izquierda con derecha") !== -1'));
+
     // ---------------- VS IA ----------------
     console.log('Navegador — vs IA:');
     await A.click('#btnNew');

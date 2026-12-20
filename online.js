@@ -324,11 +324,11 @@
         el('turnSub').textContent = 'Tablero completo';
       } else {
         el('turnLabel').textContent = '¡Gana ' + playerName(st.winner) + '!';
-        el('turnSub').textContent = st.winner === 1 ? 'Conectó arriba con abajo' : 'Conectó izquierda con derecha';
+        el('turnSub').textContent = 'Conectó ' + U.winText(st.size, st.winningPath);
       }
     } else if (myTurn) {
       el('turnLabel').textContent = 'Tu turno';
-      el('turnSub').textContent = session.slot === 1 ? 'Rojo · conecta arriba–abajo' : 'Azul · conecta izquierda–derecha';
+      el('turnSub').textContent = (session.slot === 1 ? 'Rojo' : 'Azul') + ' · conecta arriba–abajo o izq.–der.';
     } else {
       el('turnLabel').textContent = 'Turno de ' + playerName(st.current);
       el('turnSub').textContent = 'Esperando su jugada…';
@@ -412,11 +412,11 @@
       emoji = iWon ? '🏆' : '🏳️';
     } else if (iWon) {
       title = '¡Has ganado!';
-      subtitle = 'Has conectado tus bordes antes que tu rival.';
+      subtitle = 'Has conectado ' + U.winText(st.size, st.winningPath) + ' antes que tu rival.';
       emoji = '🏆';
     } else {
       title = 'Gana ' + playerName(st.winner);
-      subtitle = 'Tu rival conectó sus bordes. ¡Pide la revancha!';
+      subtitle = 'Tu rival conectó ' + U.winText(st.size, st.winningPath) + '. ¡Pide la revancha!';
       emoji = '😅';
     }
     if (iWon) U.Sound.win(); else U.Sound.lose();
