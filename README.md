@@ -83,7 +83,8 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`, que pu
 - **Regla de victoria:** todos juegan con la misma regla básica: gana quien conecte arriba–abajo **o** izquierda–derecha; las esquinas cuentan para ambos lados (vértices en común).
 - **Invitación online con QR:** al crear una sala se muestra un código QR (generado en el propio navegador) que abre el enlace de invitación con la sala ya rellena.
 - **Temas:** Clásico, Neón Dark, Madera Rústica y Selva & Coral (los mismos colores que la app Android).
-- **Tablero SVG** con zoom (rueda del ratón o botones ＋/－) y arrastre para mover la vista; ruta ganadora resaltada y última jugada marcada.
+- **Tablero SVG** con zoom/pan: en móvil, pinza con dos dedos para acercar/alejar y arrastre con un dedo (también botones ＋/－, ↺ y rueda del ratón en escritorio); ruta ganadora resaltada y última jugada marcada.
+- **Diseño maximalista:** fondo con auroras de color animadas y retícula hexagonal, tipografía display con degradados, tarjetas con marcos luminosos y animaciones (respeta `prefers-reduced-motion`).
 - **Sonidos** generados con WebAudio (se pueden desactivar en Ajustes).
 - **Estadísticas e historial** guardados en `localStorage` (victorias/derrotas contra la IA, racha, historial de partidas).
 - **Tutorial** con reglas, estrategia básica y tablero de práctica 5×5.
@@ -97,7 +98,7 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`, que pu
 | `server.js` | Servidor HTTP sin dependencias: sirve los archivos estáticos y la API de salas (`/api/create`, `/api/join`, `/api/move`, `/api/swap`, `/api/rematch`, `/api/resign`, `/api/leave`, `/api/state`, `/api/events` SSE). |
 | `index.html` | Estructura de la interfaz (pantallas Inicio, Juego, Tutorial, Estadísticas, Ajustes). |
 | `styles.css` | Estilos y temas (variables CSS). |
-| `ui.js` | Temas, `BoardView` (tablero SVG, zoom/pan, pista animada), sonido y utilidades. |
+| `ui.js` | Temas, `BoardView` (tablero SVG, zoom/pan con rueda, botones y pinza táctil de dos dedos, pista animada), sonido y utilidades. |
 | `app.js` | Lógica de partida local y vs IA, pantallas, estadísticas, tutorial y preferencias. |
 | `online.js` | Cliente online: salas, `EventSource` (SSE), acciones, reconexión, enlace de invitación, QR y render del estado del servidor. |
 | `qr.js` | Generador de códigos QR (librería `qrcode-generator` 1.4.4, MIT, incluida localmente; sin peticiones de red). Se usa para el QR de invitación a la sala. |
@@ -114,7 +115,7 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`, que pu
 
 ```bash
 node web/test.js   # 37 pruebas: motor (incl. regla de lados y vértices) + API + SSE + victoria + pastel + revancha
-node web/e2e.js    # 40 comprobaciones en Chrome headless (local, IA, tutorial, ajustes y online con 2 pestañas)
+node web/e2e.js    # 43 comprobaciones en Chrome headless (local, pinza táctil, IA, tutorial, ajustes y online con 2 pestañas)
 ```
 
 `e2e.js` busca Chrome o Edge instalado; puedes indicar otra ruta con la variable de entorno `CHROME_PATH`.

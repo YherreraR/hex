@@ -155,54 +155,137 @@
 
     _bindEvents() {
       const svg = this.svg;
-      let drag = null;
+      const pointers = new Map(); // pointerId -> { x, y } (ratón o dedos activos)
+      let drag = null;    // arrastre con un puntero
+      let pinch = null;   // zoom con dos dedos: { dist, zoom, panX, panY, anchor }
+      let gestureUsed = false; // evita que una pinza/arrastre dispare un clic al levantar el dedo
+
+      const activePoints = () => Array.from(pointers.values());
 
       svg.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0 && e.pointerType === 'mouse') return;
-        drag = { x: e.clientX, y: e.clientY, panX: this.pan.x, panY: this.pan.y, moved: false, id: e.pointerId };
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (pointers.size === 1) {
+          drag = { x: e.clientX, y: e.clientY, panX: this.pan.x, panY: this.pan.y, moved: false, id: e.pointerId };
+          gestureUsed = false;
+        } else if (pointers.size === 2) {
+          // Segundo dedo: empezar zoom con pinza alrededor del punto medio inicial.
+          drag = null;
+          svg.classList.remove('dragging');
+          this._hideGhost();
+          const arr = activePoints();
+          const a = arr[0], b = arr[1];
+          const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          pinch = {
+            dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+            zoom: this.zoom,
+            panX: this.pan.x,
+            panY: this.pan.y,
+            anchor: this._toSvgPoint(mid.x, mid.y)
+          };
+          gestureUsed = true;
+          for (const id of pointers.keys()) {
+            try { svg.setPointerCapture(id); } catch (err) { /* */ }
+          }
+        } else {
+          gestureUsed = true;
+          try { svg.setPointerCapture(e.pointerId); } catch (err) { /* */ }
+        }
       });
 
       svg.addEventListener('pointermove', (e) => {
-        if (!drag || drag.id !== e.pointerId) return;
-        const dx = e.clientX - drag.x;
-        const dy = e.clientY - drag.y;
-        if (!drag.moved && Math.hypot(dx, dy) > 5) {
-          drag.moved = true;
-          svg.classList.add('dragging');
-          try { svg.setPointerCapture(e.pointerId); } catch (err) { /* */ }
-        }
-        if (drag.moved) {
-          const k = this._scalePerPixel();
-          this.pan.x = drag.panX + dx * k;
-          this.pan.y = drag.panY + dy * k;
+        if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (pinch && pointers.size >= 2) {
+          const arr = activePoints();
+          const a = arr[0], b = arr[1];
+          const dist = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+          const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          const z2 = this._clampZoom(pinch.zoom * (dist / pinch.dist));
+          const cur = this._toSvgPoint(mid.x, mid.y);
+          const k = z2 / pinch.zoom;
+          this.zoom = z2;
+          this.pan.x = cur.x - (pinch.anchor.x - pinch.panX) * k;
+          this.pan.y = cur.y - (pinch.anchor.y - pinch.panY) * k;
           this._applyTransform();
+          return;
+        }
+
+        if (drag && drag.id === e.pointerId) {
+          const dx = e.clientX - drag.x;
+          const dy = e.clientY - drag.y;
+          if (!drag.moved && Math.hypot(dx, dy) > 5) {
+            drag.moved = true;
+            svg.classList.add('dragging');
+            this._hideGhost();
+            try { svg.setPointerCapture(e.pointerId); } catch (err) { /* */ }
+          }
+          if (drag.moved) {
+            const k = this._scalePerPixel();
+            this.pan.x = drag.panX + dx * k;
+            this.pan.y = drag.panY + dy * k;
+            this._applyTransform();
+          }
         }
       });
 
-      svg.addEventListener('pointermove', (e) => this._updateGhost(e));
-      svg.addEventListener('pointerleave', () => { if (this.ghost) this.ghost.style.display = 'none'; });
+      // La piedra fantasma sólo tiene sentido con ratón/lápiz (no con el dedo).
+      svg.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'touch') this._updateGhost(e);
+      });
+      svg.addEventListener('pointerleave', () => { this._hideGhost(); });
 
-      const endDrag = (e) => {
-        if (!drag || drag.id !== e.pointerId) return;
-        const wasMoved = drag.moved;
-        drag = null;
-        svg.classList.remove('dragging');
-        if (!wasMoved) this._handleClick(e);
+      const endPointer = (e) => {
+        const wasTracked = pointers.has(e.pointerId);
+        pointers.delete(e.pointerId);
+
+        if (pinch) {
+          pinch = null;
+          drag = null;
+          svg.classList.remove('dragging');
+          gestureUsed = true;
+        } else if (drag && drag.id === e.pointerId) {
+          const wasMoved = drag.moved;
+          drag = null;
+          svg.classList.remove('dragging');
+          if (wasTracked && !wasMoved && !gestureUsed) this._handleClick(e);
+        }
+
+        // Si tras una pinza queda un dedo apoyado, permitimos arrastrar con él
+        // (sin disparar clic al levantarlo, porque gestureUsed sigue activo).
+        if (pointers.size === 1 && !pinch && !drag) {
+          const rest = Array.from(pointers.entries())[0];
+          drag = { x: rest[1].x, y: rest[1].y, panX: this.pan.x, panY: this.pan.y, moved: false, id: rest[0] };
+        }
+        if (pointers.size === 0) gestureUsed = false;
       };
-      svg.addEventListener('pointerup', endDrag);
-      svg.addEventListener('pointercancel', () => { drag = null; svg.classList.remove('dragging'); });
+      svg.addEventListener('pointerup', endPointer);
+      svg.addEventListener('pointercancel', endPointer);
+
+      // En móviles antiguos (iOS) la pinza puede intentar hacer zoom o desplazar
+      // la página en lugar del tablero: bloqueamos el gesto nativo sobre el SVG.
+      svg.addEventListener('touchmove', (e) => { e.preventDefault(); }, { passive: false });
 
       svg.addEventListener('wheel', (e) => {
         e.preventDefault();
         const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
         const q = this._toSvgPoint(e.clientX, e.clientY);
-        const z2 = Math.min(4, Math.max(0.5, this.zoom * factor));
+        const z2 = this._clampZoom(this.zoom * factor);
         if (z2 === this.zoom) return;
         this.pan.x = q.x - (q.x - this.pan.x) * (z2 / this.zoom);
         this.pan.y = q.y - (q.y - this.pan.y) * (z2 / this.zoom);
         this.zoom = z2;
         this._applyTransform();
       }, { passive: false });
+    }
+
+    _hideGhost() {
+      if (this.ghost) this.ghost.style.display = 'none';
+    }
+
+    _clampZoom(z) {
+      return Math.min(4, Math.max(0.5, z));
     }
 
     _handleClick(e) {
@@ -232,7 +315,7 @@
     }
 
     zoomBy(factor) {
-      this.zoom = Math.min(4, Math.max(0.5, this.zoom * factor));
+      this.zoom = this._clampZoom(this.zoom * factor);
       this._applyTransform();
     }
 
@@ -412,7 +495,7 @@
     _updateGhost(e) {
       if (!this.ghost) return;
       const state = this.lastState;
-      if (!state || !this.interactive) { this.ghost.style.display = 'none'; return; }
+      if (!state || !this.interactive) { this._hideGhost(); return; }
       const target = e.target.closest ? e.target.closest('.hex') : null;
       if (!target) { this.ghost.style.display = 'none'; return; }
       const i = Number(target.dataset.index);

@@ -236,7 +236,7 @@
 
     el('controlHint').textContent = g.mode === 'AI'
       ? 'Deshacer retrocede tu jugada y la respuesta de la IA.'
-      : 'Haz clic en una casilla vacía. Arrastra para mover el tablero, rueda del ratón para acercar.';
+      : 'Toca o haz clic en una casilla vacía. Arrastra para mover el tablero; pellizca con dos dedos o usa la rueda para acercar y alejar.';
 
     updateTimer();
   }

@@ -143,6 +143,28 @@ async function run() {
     const cells = await A.eval('document.querySelectorAll("#boardSvg .hex").length');
     ok('tablero 7×7 con 49 casillas SVG', cells === 49, 'cells=' + cells);
 
+    // Gesto táctil de pinza (dos dedos) para acercar/alejar y mover el tablero.
+    const pinch = await A.eval('(function(){' +
+      'var svg=document.getElementById("boardSvg");var r=svg.getBoundingClientRect();' +
+      'var cx=r.left+r.width/2, cy=r.top+r.height/2;' +
+      'function ev(type,id,x,y){svg.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:id,pointerType:"touch",clientX:x,clientY:y,button:0}));}' +
+      'var before=HexApp.state.board.zoom;' +
+      'ev("pointerdown",11,cx-50,cy); ev("pointerdown",12,cx+50,cy);' +
+      'ev("pointermove",11,cx-100,cy); ev("pointermove",12,cx+100,cy);' +
+      'var during=HexApp.state.board.zoom;' +
+      'var panBefore={x:HexApp.state.board.pan.x,y:HexApp.state.board.pan.y};' +
+      'ev("pointermove",11,cx-70,cy); ev("pointermove",12,cx+130,cy);' +
+      'var panned=HexApp.state.board.pan.x!==panBefore.x && HexApp.state.board.zoom===during;' +
+      'ev("pointermove",11,cx-10,cy); ev("pointermove",12,cx+90,cy);' +
+      'var zoomOut=HexApp.state.board.zoom;' +
+      'ev("pointerup",11,cx-10,cy); ev("pointerup",12,cx+90,cy);' +
+      'return {before:before,during:during,panned:panned,zoomOut:zoomOut,moves:HexApp.state.game.moves.length};' +
+      '})()');
+    ok('pinch con dos dedos acerca el tablero al doble', pinch.before === 1 && Math.abs(pinch.during - 2) < 0.01 && pinch.moves === 0, JSON.stringify(pinch));
+    ok('pinch permite desplazar y alejar sin colocar piedra', pinch.panned && Math.abs(pinch.zoomOut - 1) < 0.01 && pinch.moves === 0, JSON.stringify(pinch));
+    await A.click('#zoomReset');
+    ok('restablecer vista vuelve a zoom 1 y centrado', await A.eval('HexApp.state.board.zoom === 1 && HexApp.state.board.pan.x === 0 && HexApp.state.board.pan.y === 0'));
+
     await A.cellClick(0, 0, 7);
     await A.waitFor('HexApp.state.game && HexApp.state.game.moves.length === 1', 3000, 'jugada local');
     ok('clic real coloca piedra y cuenta la jugada', await A.eval('document.getElementById("moveCount").textContent === "1" && HexApp.state.game.board[0] === 1'));
